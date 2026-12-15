@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekomendasi Setting: Racikan Dyno</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23e01e26'/%3E%3Ctext x='3' y='12' font-size='10' fill='white' font-family='monospace'%3ED%3C/text%3E%3C/svg%3E">
+<!--
+  MOCKUP spike halaman rekomendasi. Arah visual sama dengan mockup racikan dan
+  screenshot game: panel hitam tajam, aksen merah tunggal, font piksel.
+  Alasan (antislop R-31): merah hanya untuk aksi utama dan nilai rekomendasi,
+  teks alasan memakai warna redup agar angka menjadi titik fokus.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#070708;--panel:#121214;--panel2:#1a1a1d;--line:#3a3a40;--red:#e01e26;--red-hot:#ff3b46;--ink:#f2f2f2;--muted:#b9b9c0;--dim:#8b8b94;--green:#3ddc62;--crt:#8dffb4;--amber:#ffb02e}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}*{transition:none !important}}
+  body{margin:0;background:#101012;color:var(--ink);font-family:"VT323",ui-monospace,monospace;font-size:21px;line-height:1.25}
+  button,a{cursor:pointer}
+  :disabled{cursor:not-allowed;opacity:.45}
+  :focus-visible{outline:3px solid #fff;outline-offset:2px}
+  .wrap{max-width:480px;margin:0 auto;padding:0 10px 36px;background:var(--bg);min-height:100vh;border-left:1px solid #26262a;border-right:1px solid #26262a}
+  header.top{position:sticky;top:0;z-index:30;background:#0b0b0d;border-bottom:2px solid var(--red);padding:8px 0}
+  .toprow{display:flex;align-items:center;gap:8px}
+  .back{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 10px;border-radius:2px;min-height:44px;text-decoration:none;display:inline-flex;align-items:center}
+  .back:active{filter:brightness(1.25)}
+  h1{font-family:"Press Start 2P",monospace;font-size:14px;margin:0;flex:1;text-align:center}
+  .pill{background:#000;border:2px solid var(--green);color:var(--green);font-family:"Press Start 2P",monospace;font-size:11px;padding:8px;border-radius:2px;white-space:nowrap}
+  section{margin-top:14px;background:var(--panel);border:2px solid var(--line);border-radius:2px;padding:12px}
+  h2{font-family:"Press Start 2P",monospace;font-size:14px;margin:2px 0 8px}
+  h2 .accent{color:var(--red-hot)}
+  .sub{color:var(--muted);margin:0 0 10px}
+  .modes{display:flex;gap:8px}
+  .modes button{flex:1;background:#000;border:2px solid var(--line);color:var(--muted);font-family:"Press Start 2P",monospace;font-size:10px;line-height:1.5;padding:12px 4px;min-height:56px;border-radius:2px}
+  .modes button[aria-checked="true"]{background:linear-gradient(#e83840,#a8121a);border-color:#ff7a80;color:#fff}
+  .buildcard{display:flex;gap:12px;align-items:center;background:var(--panel2);border:2px solid var(--line);border-radius:2px;padding:10px}
+  .buildcard img{width:150px;height:auto;aspect-ratio:4/1;object-fit:contain;image-rendering:pixelated}
+  .buildcard .bname{font-family:"Press Start 2P",monospace;font-size:13px;line-height:1.5}
+  .buildcard .bsub{color:var(--muted);font-size:19px}
+  .deltabox{background:#031007;border:2px solid #2c3a2f;border-radius:4px;padding:10px;margin-top:10px;font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.8}
+  .deltabox .now{color:var(--muted)}
+  .deltabox .new{color:var(--crt)}
+  .deltabox .up{color:#ff5a5a}
+  .card{border:2px solid var(--line);background:var(--panel2);border-radius:2px;padding:11px 10px;margin:10px 0}
+  .card.locked{opacity:.75}
+  .chead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .cname{font-family:"Press Start 2P",monospace;font-size:11px;color:#fff}
+  .cval{font-family:"Press Start 2P",monospace;font-size:14px;color:var(--red-hot);text-align:right}
+  .cur{color:var(--dim);font-size:19px;margin-top:2px}
+  .reason{color:var(--muted);margin:6px 0 0;font-size:19px}
+  .delta{display:inline-block;margin-top:6px;background:#000;border:1px solid var(--crt);color:var(--crt);padding:3px 8px;font-size:18px;border-radius:2px}
+  .grouptitle{font-family:"Press Start 2P",monospace;font-size:11px;color:var(--crt);margin:18px 0 4px}
+  .cta{display:block;width:100%;text-align:center;background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:13px;padding:16px 10px;border-radius:2px;min-height:54px;text-decoration:none;margin-top:14px}
+  .cta:active{filter:brightness(1.25)}
+  .ghost{display:block;width:100%;text-align:center;background:#000;border:2px solid var(--line);color:var(--ink);font-family:"Press Start 2P",monospace;font-size:11px;padding:14px 10px;border-radius:2px;min-height:50px;text-decoration:none;margin-top:10px}
+  .note{color:var(--amber);font-size:19px}
+  footer{color:var(--dim);text-align:center;font-size:17px;padding:14px 8px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="toprow">
+      <a class="back" id="backLink" href="index.html">&lt; RACIKAN</a>
+      <h1>REKOMENDASI</h1>
+      <output class="pill" id="modePill">DRAG</output>
+    </div>
+  </header>
+
+  <main>
+    <section aria-labelledby="h-mode">
+      <h2 id="h-mode">Mode <span class="accent">Optimasi</span></h2>
+      <p class="sub">Pilih tujuan racikan. Semua kartu di bawah dihitung ulang untuk mode ini dari data mobilmu.</p>
+      <div class="modes" role="radiogroup" aria-label="Mode optimasi">
+        <button type="button" role="radio" data-mode="drag" aria-checked="true">DRAG<br>1/4 MIL</button>
+        <button type="button" role="radio" data-mode="seimbang" aria-checked="false">SEIMBANG<br>DUEL</button>
+        <button type="button" role="radio" data-mode="top" aria-checked="false">TOP<br>SPEED</button>
+      </div>
+      <div class="buildcard" style="margin-top:12px">
+        <img id="buildImg" width="600" height="150" fetchpriority="high" alt="Sprite mobil dari racikan yang dibaca">
+        <div>
+          <div class="bname" id="buildName">-</div>
+          <div class="bsub" id="buildParts">-</div>
+        </div>
+      </div>
+      <p class="note" id="buildSource"></p>
+      <div class="deltabox" id="deltaBox" aria-live="polite">Menghitung...</div>
+    </section>
+
+    <section aria-labelledby="h-reco">
+      <h2 id="h-reco">Setting <span class="accent">Direkomendasikan</span></h2>
+      <div id="cards"></div>
+      <a class="cta" id="applyBtn" href="index.html">PAKAI REKOMENDASI INI</a>
+      <a class="ghost" id="backLink2" href="index.html">KEMBALI KE RACIKAN TANPA PAKAI</a>
+    </section>
+    <footer>Build by <a href="https://www.threads.com/@irsemoticon_" target="_blank" rel="noopener" style="color:#e8e8e8">Irse Surya Bagaskara</a><br>Rekomendasi dihitung dari kurva dan batas di data game (bukan simulasi drag penuh).</footer>
+  </main>
+</div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+var HPW=745.7,R2R=Math.PI*2/60,GRAV=9.81;
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+function fmt(n){return Math.round(n).toLocaleString('en-US');}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function getPath(o,p){return p.split('.').reduce(function(a,k){return a==null?a:a[k];},o);}
+function setPath(o,p,v){var ks=p.split('.'),cur=o;for(var i=0;i<ks.length-1;i++){if(cur[ks[i]]==null||typeof cur[ks[i]]!=='object')cur[ks[i]]={};cur=cur[ks[i]];}cur[ks[ks.length-1]]=v;}
+function hermite(pts,x){
+  if(!pts||!pts.length)return 0;
+  if(x<=pts[0][0])return pts[0][1];
+  if(x>=pts[pts.length-1][0])return pts[pts.length-1][1];
+  var i=0;while(i<pts.length-2&&x>pts[i+1][0])i++;
+  var p0=pts[i],p1=pts[i+1],h=p1[0]-p0[0];
+  function slope(j){if(j===0)return (pts[1][1]-pts[0][1])/(pts[1][0]-pts[0][0]);if(j===pts.length-1)return (pts[pts.length-1][1]-pts[pts.length-2][1])/(pts[pts.length-1][0]-pts[pts.length-2][0]);return (pts[j+1][1]-pts[j-1][1])/(pts[j+1][0]-pts[j-1][0]);}
+  var m0=slope(i),m1=slope(i+1),t=(x-p0[0])/h,t2=t*t,t3=t2*t;
+  return (2*t3-3*t2+1)*p0[1]+(t3-2*t2+t)*h*m0+(-2*t3+3*t2)*p1[1]+(t3-t2)*h*m1;
+}
+function decodeHash(){
+  try{
+    if(location.hash.indexOf('#build=')===0){
+      return JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7).replace(/-/g,'+').replace(/_/g,'/')))));
+    }
+  }catch(e){}
+  return null;
+}
+function encodeHash(p){
+  return btoa(unescape(encodeURIComponent(JSON.stringify(p)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+var cars=window.RACE_CARS||[];
+var payload=decodeHash();
+var fromLink=!!payload;
+if(!payload){
+  payload={car:'mikawa_oikaze',mods:{downpipe:'front_pipe',intercooler:'fmic',turbo:'bigger_turbo'},
+    boostScale:1,boostGears:[],rollingOn:false,rollingBar:0.8,twoStep:false,launchRpm:3500,alsLine:false,
+    revAdd:0,limiterHard:50,cutIgn:true,bangsMode:false,finalDrive:null,gearFactors:[],tyreP:1,rideMm:0,damping:0.5};
+}
+var base=cars.find(function(c){return c.id===payload.car;})||cars[0];
+function applyMods(baseCar,selected){
+  var s=clone(baseCar),mults=[];
+  (baseCar.mods||[]).forEach(function(m){
+    var on=Object.keys(selected||{}).some(function(k){return selected[k]===m.id;});
+    if(!on)return;
+    var e=m.effects||{};
+    if(e.set)Object.keys(e.set).forEach(function(k){setPath(s,k,e.set[k]);});
+    if(e.add)Object.keys(e.add).forEach(function(k){setPath(s,k,(getPath(s,k)||0)+Number(e.add[k]));});
+    if(e.mul)Object.keys(e.mul).forEach(function(k){setPath(s,k,(getPath(s,k)||0)*Number(e.mul[k]));});
+    if(e.boost_curve){if(!s.turbo)s.turbo={};s.turbo.boost_curve=clone(e.boost_curve);}
+    if(e.torque_mult)mults.push(e.torque_mult);
+    if(e.boost_rpm_shift&&s.turbo&&s.turbo.boost_curve)s.turbo.boost_curve=s.turbo.boost_curve.map(function(p){return [p[0]+Number(e.boost_rpm_shift),p[1]];});
+  });
+  return {spec:s,mults:mults};
+}
+function makeEngine(spec,mults){
+  var en=spec.engine||{},tr=spec.transmission||{};
+  var tq=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
+  var hasT=!!spec.turbo;
+  var bp=hasT?(spec.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];}):[[0,0],[1,0]];
+  var eff=hasT?(spec.turbo.efficiency||0.8):0;
+  var fuelKw=en.fuel_limit_hp?en.fuel_limit_hp*HPW/1000:(en.injector_cc?en.injector_cc*(en.cylinders||4)*0.9/5.62*HPW/1000:0);
+  function torqueAt(r){var t=hermite(tq,r);mults.forEach(function(c){t*=hermite(c,r);});return t;}
+  function torqueWot(r,b){
+    var t=torqueAt(r)*(1+b*eff);
+    if(fuelKw>0)t=Math.min(t,fuelKw*1000/Math.max(r*R2R,1));
+    if(en.fuel_limit_nm)t=Math.min(t,en.fuel_limit_nm);
+    if(en.power_cap_hp)t=Math.min(t,en.power_cap_hp*HPW/Math.max(r*R2R,1));
+    return t;
+  }
+  function dynoT(r,scale){return torqueWot(r,Math.max(hermite(bp,r),0)*(scale==null?1:scale));}
+  return {en:en,tr:tr,hasT:hasT,eff:eff,fuelKw:fuelKw,torqueAt:torqueAt,torqueWot:torqueWot,dynoT:dynoT,
+    boostAt:function(r){return Math.max(hermite(bp,r),0);}};
+}
+function peakHpNm(eng,scale,limiter,idle){
+  var bp={v:-1e18,r:0},bt={v:-1e18,r:0};
+  for(var r=idle;r<=limiter;r+=50){
+    var t=eng.dynoT(r,scale),p=t*r*R2R/1000;
+    if(p>bp.v)bp={v:p,r:r};
+    if(t>bt.v)bt={v:t,r:r};
+  }
+  return {hp:bp.v*1000/HPW,hpRpm:bp.r,tq:bt.v,tqRpm:bt.r};
+}
+function tyreGain(muPeak,p){
+  var gain=muPeak<1.6?0.04:(muPeak<2.2?0.05:0.06);
+  var u=(p-0.8)/0.2;return 1+gain*(1-u*u);
+}
+function loadStatic(spec){
+  var w=(spec.chassis.mass_kg||1400)*GRAV,wr=spec.chassis.weight_rear||0.5,drive=spec.chassis.drive||'RWD';
+  if(drive==='FWD')return w*(1-wr);
+  if(drive==='AWD')return w*0.93;
+  return w*wr;
+}
+
+var mode='drag';
+function recommend(){
+  var applied=applyMods(base,payload.mods||{});
+  var s=applied.spec,eng=makeEngine(s,applied.mults);
+  var en=eng.en,tr=eng.tr,ti=s.tires||{};
+  var limiter0=en.limiter_rpm||en.redline_rpm+200;
+  var idle=en.idle_rpm||900;
+  var tl=s.tune_limits||{};
+  var bsRange=tl.boost_scale||[0.6,1.3];
+  var fdRange=tl.final_drive||[tr.final_drive*0.85,tr.final_drive*1.15];
+  var curScale=payload.boostScale==null?1:payload.boostScale;
+  var cur=peakHpNm(eng,curScale,(limiter0+(payload.revAdd||0)),idle);
+  var fuelHp=eng.fuelKw>0?eng.fuelKw*1000/HPW:0;
+
+  // Boost scale
+  var atMax=peakHpNm(eng,bsRange[1],limiter0,idle);
+  var boostScaleReco,boostReason;
+  if(!eng.hasT){boostScaleReco=1;boostReason='Mobil ini tidak memakai turbo/supercharger, boost scale tidak berlaku.';}
+  else if(fuelHp>0&&atMax.hp>=fuelHp*0.99){boostScaleReco=1;boostReason='Di boost maksimal sudah mentok limit bensin ('+fmt(fuelHp)+' hp). Pertahankan 1.00x.';}
+  else if(mode==='seimbang'){boostScaleReco=1;boostReason='Mode duel seimbang: boost tetap 1.00x, ruang aman dari limit bensin.';}
+  else {boostScaleReco=bsRange[1];boostReason='Masih ada ruang dari limit bensin, naikkan ke batas atas tune_limits ('+bsRange[1].toFixed(2)+'x).';}
+  var recoPeak=peakHpNm(eng,boostScaleReco,limiter0,idle);
+
+  // Rev add: largest step keeping torque at new limiter above a mode threshold
+  var tqPeak=recoPeak.tq,thr=mode==='drag'?0.88:(mode==='seimbang'?0.95:0.90);
+  var revAddReco=0;
+  for(var a=500;a>=0;a-=50){if(eng.dynoT(limiter0+a,boostScaleReco)>=tqPeak*thr){revAddReco=a;break;}}
+  recoPeak=peakHpNm(eng,boostScaleReco,limiter0+revAddReco,idle);
+
+  // Tyre pressure
+  var tyrePReco=mode==='drag'?0.8:(mode==='seimbang'?0.9:1.05);
+  var tyreBarBase=(ti.mu_peak>=2.2)?0.7:((ti.mu_peak>=1.6)?1.6:2.2);
+  var gripReco=tyreGain(ti.mu_peak||1.16,tyrePReco),gripCur=tyreGain(ti.mu_peak||1.16,payload.tyreP||1);
+
+  // Final drive
+  var gearLast=tr.gear_ratios[tr.gear_ratios.length-1]||1;
+  var trapHi=((s.reference||{}).trap_quarter_kmh||[null,180])[1]||180;
+  var fdReco;
+  if(mode==='drag'){
+    var v=Math.max(trapHi,120)/3.6;
+    fdReco=clamp((limiter0+revAddReco)*R2R*(ti.radius_m||0.32)/(gearLast*v),fdRange[0],fdRange[1]);
+  }else if(mode==='seimbang'){fdReco=tr.final_drive;}
+  else{fdReco=fdRange[0];}
+  fdReco=Math.round(fdReco*100)/100;
+
+  // Launch rpm by traction matching (gear 1)
+  var la=s.launch||{};
+  var lmin=la.min_rpm||idle+500,lmax=Math.min(la.max_rpm||en.redline_rpm,limiter0-100);
+  var load=loadStatic(s);
+  var muReco=(ti.mu_peak||1.16)*gripReco;
+  var targetT=muReco*load*(ti.radius_m||0.32);
+  var bestRpm=la.default_rpm||3500,bestDiff=1e18;
+  for(var rpm=lmin;rpm<=lmax;rpm+=50){
+    var wt=eng.dynoT(rpm,boostScaleReco)*(tr.gear_ratios[0]||3)*fdReco*(tr.efficiency||0.88);
+    var d=Math.abs(wt-targetT);
+    if(d<bestDiff){bestDiff=d;bestRpm=rpm;}
+  }
+  var launchReco=mode==='top'?(la.default_rpm||3500):Math.round(bestRpm/50)*50;
+
+  // Boost by gear (gear 1-2 traction cap)
+  function gearShare(g){
+    var tqAtPeak=eng.dynoT(recoPeak.tqRpm,boostScaleReco);
+    var wheelF=tqAtPeak*(tr.gear_ratios[g-1]||1)*fdReco*(tr.efficiency||0.88)/((ti.radius_m||0.32));
+    var gripF=muReco*load;
+    if(wheelF<=gripF)return 100;
+    return clamp(Math.round(gripF/wheelF*100/5)*5,40,100);
+  }
+  var shares=tr.gear_ratios.map(function(_,i){
+    if(mode==='top')return 100;
+    if(mode==='seimbang'&&i>0)return 100;
+    return i<2?gearShare(i+1):100;
+  });
+
+  var adjustable=s.chassis&&s.chassis.adjustable===true;
+  var rideReco=mode==='top'?-30:(mode==='drag'?-10:0);
+  var dampReco=mode==='drag'?0.35:(mode==='top'?0.65:0.5);
+
+  var rollingReco=eng.hasT&&mode!=='top';
+  var rollingBarReco=mode==='drag'?0.8:0.5;
+  var alsLineReco=eng.hasT&&mode==='drag';
+  var twoStepReco=eng.hasT;
+  var pops=(s.audio&&s.audio.pops)||0;
+  var bangsReco=pops>=0.5;
+
+  var patch={
+    boostScale:boostScaleReco,boostGears:shares,rollingOn:rollingReco,rollingBar:rollingBarReco,
+    twoStep:twoStepReco,launchRpm:launchReco,alsLine:alsLineReco,revAdd:revAddReco,
+    tyreP:tyrePReco,finalDrive:fdReco,rideMm:adjustable?rideReco:0,damping:adjustable?dampReco:0.5,bangsMode:bangsReco
+  };
+  var cards=[
+    {group:'TUNING',name:'ECU MAP: BOOST SCALE',now:Number(curScale).toFixed(2)+'x',reco:boostScaleReco.toFixed(2)+'x',reason:boostReason,locked:!eng.hasT},
+    {group:'TUNING',name:'BOOST BY GEAR',now:(payload.boostGears&&payload.boostGears.length?payload.boostGears.join(' / '):'100% semua'),reco:shares.join(' / ')+'%',reason:'Gear awal ditahan pada batas grip ('+fmt(muReco*load)+' N) supaya tidak wheelspin berlebihan. Minimal share di game 40%.',locked:!eng.hasT},
+    {group:'TUNING',name:'ROLLING ANTI-LAG',now:payload.rollingOn?String(payload.rollingBar||0.8)+' BAR':'OFF',reco:rollingReco?(rollingBarReco.toFixed(1)+' BAR'):'OFF',reason:eng.hasT?'Turbo perlu anti-lag agar boost siap saat rolling start.':'Tidak berlaku tanpa turbo.',locked:!eng.hasT},
+    {group:'TUNING',name:'LAUNCH CONTROL',now:payload.twoStep?(fmt(payload.launchRpm||3500)+' RPM'):'OFF',reco:(twoStepReco?'2-STEP '+fmt(launchReco)+' RPM':'OFF'),reason:'RPM dipilih saat torsi roda gear 1 mendekati batas grip ban ('+fmt(targetT)+' Nm di roda).',delta:'Target grip '+fmt(muReco*load)+' N'},
+    {group:'TUNING',name:'REV LIMIT',now:'+'+(payload.revAdd||0)+' RPM',reco:'+'+revAddReco+' RPM',reason:'Dinaikkan selama torsi di limiter baru masih di atas '+(thr*100)+'% torsi puncak, jadi tidak rugi di ujung atas.'},
+    {group:'TUNING',name:'BANGS',now:payload.bangsMode?'BANGS':'FACTORY',reco:bangsReco?'BANGS':'FACTORY',reason:'Mode dari setting audio mobil ini (pops '+(pops)+'). Efek suara/api, tidak mengubah HP.'},
+    {group:'CONFIGURATION',name:'TYRES: TEKANAN BAN',now:((payload.tyreP||1)*tyreBarBase).toFixed(2)+' BAR',reco:(tyrePReco*tyreBarBase).toFixed(2)+' BAR',reason:'Titik manis grip ada di 0.80x. Grip rekomendasi x'+gripReco.toFixed(3)+' vs sekarang x'+gripCur.toFixed(3)+'.',delta:'Grip x'+gripReco.toFixed(3)},
+    {group:'CONFIGURATION',name:'GEARBOX: FINAL DRIVE',now:Number(payload.finalDrive||tr.final_drive).toFixed(2)+' : 1',reco:fdReco.toFixed(2)+' : 1',reason:mode==='drag'?('Dihitung agar gear terakhir mencapai limiter di sekitar kecepatan trap 1/4 mil ('+trapHi+' km/h).'):mode==='top'?'Final drive terpanjang dalam rentang tune_limits untuk kecepatan puncak.':'Pertahankan final drive stock agar seimbang untuk duel.',delta:'Rasio gear tetap stock'},
+    {group:'CONFIGURATION',name:'SUSPENSION',now:(payload.rideMm||0)+' MM',reco:adjustable?((rideReco>0?'+':'')+rideReco+' MM, damping '+dampReco.toFixed(2)):'Tidak aktif',reason:adjustable?'Ride rendah menurunkan CG dan drag (Cd x'+(1+0.0004*rideReco).toFixed(4)+'). Damping mengatur kecepatan transfer beban.':'Pasang coilover/air suspension dulu. Tanpa itu ride height dan damping tidak berpengaruh di game.',locked:!adjustable}
+  ];
+  return {cards:cards,patch:patch,cur:cur,recoPeak:recoPeak};
+}
+
+function render(){
+  var r=recommend();
+  $('modePill').textContent=mode.toUpperCase()==='DRAG'?'DRAG':(mode.toUpperCase()==='SEIMBANG'?'SEIMBANG':'TOP SPD');
+  document.querySelectorAll('.modes button').forEach(function(b){b.setAttribute('aria-checked',b.dataset.mode===mode?'true':'false');});
+  $('buildImg').src=base.sprite;
+  $('buildImg').alt='Sprite samping '+base.name;
+  $('buildName').textContent=base.name;
+  var parts=Object.values(payload.mods||{}).filter(Boolean);
+  $('buildParts').textContent=parts.length?parts.join(', '):'Stock, belum ada part';
+  $('buildSource').textContent=fromLink?'Racikan dibaca dari link halaman racikan.':'Contoh racikan demo (Oikaze + bigger turbo). Buka dari tombol Rekomendasi di halaman racikan setelah pasang part.';
+  $('deltaBox').innerHTML='<span class="now">SEKARANG '+fmt(r.cur.hp)+' HP · '+fmt(r.cur.tq)+' NM</span><br><span class="new">REKOMENDASI '+fmt(r.recoPeak.hp)+' HP · '+fmt(r.recoPeak.tq)+' NM</span> <span class="up">('+(r.recoPeak.hp>=r.cur.hp?'+':'')+fmt(r.recoPeak.hp-r.cur.hp)+' HP)</span>';
+  var wrap=$('cards');wrap.innerHTML='';
+  var lastGroup='';
+  r.cards.forEach(function(c){
+    if(c.group!==lastGroup){
+      var g=document.createElement('div');g.className='grouptitle';g.textContent=c.group;wrap.appendChild(g);lastGroup=c.group;
+    }
+    var div=document.createElement('div');div.className='card'+(c.locked?' locked':'');
+    div.innerHTML='<div class="chead"><span class="cname"></span><span class="cval"></span></div><div class="cur"></div><p class="reason"></p>';
+    div.querySelector('.cname').textContent=c.name;
+    div.querySelector('.cval').textContent=c.reco;
+    div.querySelector('.cur').textContent='Sekarang: '+c.now;
+    div.querySelector('.reason').textContent=c.reason;
+    if(c.delta){var d=document.createElement('span');d.className='delta';d.textContent=c.delta;div.appendChild(d);}
+    wrap.appendChild(div);
+  });
+  var out=clone(payload);
+  Object.keys(r.patch).forEach(function(k){out[k]=r.patch[k];});
+  var hash='#build='+encodeHash(out);
+  $('applyBtn').href='index.html'+hash;
+  $('backLink').href='index.html'+location.hash;
+  $('backLink2').href='index.html'+location.hash;
+  $('applyBtn').textContent='PAKAI REKOMENDASI ('+mode.toUpperCase()+')';
+}
+document.querySelectorAll('.modes button').forEach(function(b){
+  b.addEventListener('click',function(){mode=b.dataset.mode;render();});
+});
+render();
+})();
+</script>
+</body>
+</html>

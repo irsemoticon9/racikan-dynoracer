@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Racikan Dyno: Rakit Mobil, Tuning, Dyno</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23e01e26'/%3E%3Ctext x='3' y='12' font-size='10' fill='white' font-family='monospace'%3ED%3C/text%3E%3C/svg%3E">
+<!--
+  MOCKUP (spike, bukan produk final). Arah visual berasal dari screenshot UI game
+  yang diberikan pemilik: panel hitam/merah tajam, font piksel, layar CRT dyno.
+  Alasan keputusan utama (antislop R-31):
+  - Palet hitam + aksen merah: identitas cockpit/dyno di game, hierarki satu aksen.
+  - Press Start 2P untuk angka/judul, VT323 untuk teks: keterbacaan piksel di HP.
+  - Radius 2px di semua panel: sistem sudut tajam yang konsisten seperti game.
+  - Tanpa animasi gulir: MOTION 1, gerak hanya sweep tombol REV IT (purpose: umpan balik).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#070708; --panel:#121214; --panel2:#1a1a1d; --line:#3a3a40;
+    --red:#e01e26; --red-hot:#ff3b46; --red-dim:#7a1218;
+    --ink:#f2f2f2; --muted:#b9b9c0; --dim:#8b8b94;
+    --green:#3ddc62; --crt:#8dffb4; --amber:#ffb02e;
+    --focus:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){ html{scroll-behavior:auto} *{transition:none !important; animation:none !important} }
+  body{margin:0;background:#101012;color:var(--ink);font-family:"VT323",ui-monospace,monospace;font-size:21px;line-height:1.25}
+  button,input,select{font:inherit;color:inherit}
+  button,a,input,select,[tabindex]{cursor:pointer}
+  :disabled{cursor:not-allowed;opacity:.45}
+  :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+  .wrap{max-width:480px;margin:0 auto;padding:0 10px 110px;background:var(--bg);min-height:100vh;border-left:1px solid #26262a;border-right:1px solid #26262a}
+  header.top{position:sticky;top:0;z-index:30;background:#0b0b0d;border-bottom:2px solid var(--red);padding:8px 0 0}
+  .toprow{display:flex;align-items:center;gap:8px;padding:0 4px 8px}
+  .back{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:12px;padding:12px 10px;border-radius:2px;min-height:44px}
+  .back:active{filter:brightness(1.25)}
+  h1{font-family:"Press Start 2P",monospace;font-size:15px;margin:0;letter-spacing:1px;flex:1;text-align:center}
+  .pill{background:#000;border:2px solid var(--green);color:var(--green);font-family:"Press Start 2P",monospace;font-size:11px;padding:8px 8px;border-radius:2px;white-space:nowrap}
+  nav.steps{display:flex;overflow-x:auto;border-top:1px solid var(--line)}
+  nav.steps a{flex:1;text-align:center;text-decoration:none;color:var(--muted);font-family:"Press Start 2P",monospace;font-size:10px;padding:13px 2px;min-height:44px;border-right:1px solid var(--line);background:#141416}
+  nav.steps a:last-child{border-right:0}
+  nav.steps a[aria-current="true"]{background:var(--red);color:#fff}
+  section{margin-top:14px;background:var(--panel);border:2px solid var(--line);border-radius:2px;padding:12px;scroll-margin-top:118px}
+  section.active-sec{border-color:#5a5a62}
+  h2{font-family:"Press Start 2P",monospace;font-size:14px;margin:2px 0 4px;color:#fff}
+  h2 .accent{color:var(--red-hot)}
+  .sub{color:var(--muted);margin:0 0 10px;font-size:19px}
+  .carstage{background:radial-gradient(ellipse at 50% 78%, #3a1518 0%, #141416 55%, #0b0b0d 100%);border:2px solid #000;outline:1px solid var(--line);padding:10px 6px 4px;text-align:center}
+  .carstage img.main{width:100%;height:auto;aspect-ratio:4/1;object-fit:contain;image-rendering:pixelated}
+  .carname{font-family:"Press Start 2P",monospace;font-size:15px;margin:10px 0 2px}
+  .tagline{color:var(--muted);margin:0 0 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .chip{background:#000;border:1px solid var(--line);color:var(--ink);padding:5px 9px;font-size:18px;border-radius:2px}
+  .chip b{color:var(--red-hot);font-weight:normal}
+  label{font-size:19px;color:var(--muted)}
+  select,input[type="text"]{width:100%;background:#000;border:2px solid var(--line);border-radius:2px;padding:11px 10px;min-height:44px;color:var(--ink)}
+  .slot{border:2px solid var(--line);border-radius:2px;margin:10px 0;background:var(--panel2)}
+  .slot>h3{font-family:"Press Start 2P",monospace;font-size:11px;margin:0;padding:10px;border-bottom:1px solid var(--line);color:#fff;display:flex;justify-content:space-between;gap:8px}
+  .slot>h3 .slotprice{color:var(--green);font-family:"VT323",monospace;font-size:19px}
+  .opt{display:flex;gap:10px;width:100%;text-align:left;background:#141416;border:0;border-bottom:1px solid #26262a;padding:11px 10px;min-height:44px;align-items:flex-start;color:var(--ink)}
+  .opt:last-child{border-bottom:0}
+  .opt[aria-checked="true"]{background:linear-gradient(#c81a22,#8f0f16);color:#fff}
+  .opt .oname{font-size:21px;line-height:1.1}
+  .opt .odesc{color:var(--muted);font-size:18px}
+  .opt[aria-checked="true"] .odesc{color:#ffd9db}
+  .opt .oprice{margin-left:auto;color:var(--green);white-space:nowrap;font-size:20px}
+  .opt[aria-checked="true"] .oprice{color:#b8ffc9}
+  .opt:disabled{color:var(--dim)}
+  .locknote{color:var(--amber);font-size:18px;padding:6px 10px;border-bottom:1px solid #26262a;background:#1d180c}
+  .cta{display:block;width:100%;background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:13px;padding:16px 10px;border-radius:2px;min-height:52px;margin-top:12px}
+  .cta:active{filter:brightness(1.25)}
+  .ctl{border:2px solid var(--line);background:var(--panel2);border-radius:2px;padding:11px 10px;margin:10px 0}
+  .ctlhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .ctlhead .cname{font-family:"Press Start 2P",monospace;font-size:11px;color:#fff}
+  .ctlhead .cval{font-family:"Press Start 2P",monospace;font-size:13px;color:var(--red-hot);white-space:nowrap}
+  .ctlhead .cval.green{color:var(--crt)}
+  .hint{color:var(--dim);font-size:18px;margin:2px 0 0}
+  input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:4px 0 0}
+  input[type="range"]::-webkit-slider-runnable-track{height:12px;background:linear-gradient(to right,var(--red) 0,var(--red) var(--p,50%),#26262b var(--p,50%),#26262b 100%);border:1px solid #000;border-radius:2px}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:30px;background:#fff;border:2px solid #000;border-radius:2px;margin-top:-10px}
+  input[type="range"]::-moz-range-track{height:12px;background:#26262b;border:1px solid #000;border-radius:2px}
+  input[type="range"]::-moz-range-progress{height:12px;background:var(--red)}
+  input[type="range"]::-moz-range-thumb{width:12px;height:28px;background:#fff;border:2px solid #000;border-radius:2px}
+  .rangescale{display:flex;justify-content:space-between;color:var(--dim);font-size:18px}
+  .geargrid{display:grid;grid-template-columns:52px 1fr 74px 62px;gap:6px 8px;align-items:center;margin-top:8px}
+  .geargrid .gnum{color:var(--red-hot);font-family:"Press Start 2P",monospace;font-size:12px}
+  .geargrid .gval{font-size:19px;text-align:right}
+  .geargrid .gkmh{font-size:19px;text-align:right;color:var(--muted)}
+  .geargrid input[type="range"]{height:40px;margin:0}
+  .seg{display:flex;gap:8px;margin-top:8px}
+  .seg button{flex:1;background:#000;border:2px solid var(--line);color:var(--muted);font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 4px;min-height:48px;border-radius:2px}
+  .seg button[aria-pressed="true"]{background:linear-gradient(#e83840,#a8121a);border-color:#ff7a80;color:#fff}
+  .switchrow{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .switchrow .grow{flex:1}
+  .crt{background:#031007;border:3px solid #000;outline:2px solid #2c3a2f;border-radius:6px;padding:12px 10px;position:relative;overflow:hidden}
+  .crt::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 2px,transparent 2px 4px)}
+  .crt .big{font-family:"Press Start 2P",monospace;font-size:19px;color:var(--crt);display:flex;justify-content:space-between;gap:8px}
+  .crt .big .hp{color:#ff5a5a}
+  .crt canvas{width:100%;height:auto;display:block;margin-top:8px}
+  .peaks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .peaks div{background:#000;border:1px solid var(--line);padding:8px 10px}
+  .peaks dt{color:var(--dim);font-size:17px;margin:0}
+  .peaks dd{margin:0;font-family:"Press Start 2P",monospace;font-size:13px;color:#fff}
+  .buildlist{margin:8px 0 0;padding-left:22px;color:var(--muted)}
+  .buildlist b{color:var(--ink);font-weight:normal}
+  .btnrow{display:flex;gap:8px;margin-top:12px}
+  .btnrow button{flex:1;min-height:50px;border-radius:2px;font-family:"Press Start 2P",monospace;font-size:11px;padding:10px 6px}
+  .btn-share{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff}
+  .btn-ghost{background:#000;border:2px solid var(--line);color:var(--ink)}
+  .btn-ghost[aria-pressed="true"]{border-color:var(--crt);color:var(--crt)}
+  .stickybar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#0b0b0d;border-top:2px solid var(--red);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .stickybar .inner{max-width:480px;margin:0 auto;display:flex;align-items:center;gap:10px}
+  .stickybar .nums{flex:1;font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.5}
+  .stickybar .nums .hpc{color:#ff5a5a}
+  .stickybar .nums .nmc{color:var(--crt)}
+  .stickybar a{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;text-decoration:none;font-family:"Press Start 2P",monospace;font-size:11px;padding:13px 12px;border-radius:2px;min-height:44px;display:inline-flex;align-items:center}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:60;background:#000;border:2px solid var(--crt);color:var(--crt);font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 14px;border-radius:2px;display:none;max-width:92vw;text-align:center}
+  .toast.show{display:block}
+  footer{color:var(--dim);text-align:center;font-size:17px;padding:14px 8px 0}
+  .gearboxchart{width:100%;height:auto;display:block;background:#000;border:1px solid var(--line);margin-top:8px}
+  .note{font-size:18px;color:var(--amber)}
+  @media (min-width:560px){ body{background:#17181a} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="toprow">
+      <button class="back" id="backTop" type="button">&lt; GARAGE</button>
+      <h1>Racikan Dyno</h1>
+      <output class="pill" id="budgetPill" aria-label="Total biaya part">$0</output>
+    </div>
+    <nav class="steps" aria-label="Langkah racikan">
+      <a href="#mobil" data-step="mobil">MOBIL</a>
+      <a href="#part" data-step="part">PART</a>
+      <a href="#tuning" data-step="tuning">TUNING</a>
+      <a href="#config" data-step="config">CONFIG</a>
+      <a href="#dyno" data-step="dyno">DYNO</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="mobil" aria-labelledby="h-mobil">
+      <h2 id="h-mobil">1. Pilih <span class="accent">Mobil</span></h2>
+      <p class="sub">115 mobil dengan spek, part, dan harga yang sama seperti di game.</p>
+      <label for="carSelect">Mobil</label>
+      <select id="carSelect"></select>
+      <div class="carstage">
+        <img class="main" id="carImg" width="800" height="200" fetchpriority="high" alt="Sprite samping mobil terpilih">
+        <p class="carname" id="carName">-</p>
+        <p class="tagline" id="carTag">-</p>
+      </div>
+      <div class="chips" id="carChips"></div>
+    </section>
+
+    <section id="part" aria-labelledby="h-part">
+      <h2 id="h-part">2. Part <span class="accent">Terpasang</span></h2>
+      <p class="sub">Satu part per slot. Part terkunci tampil dengan alasannya. Harga masuk ke total biaya.</p>
+      <div id="slots"></div>
+      <p class="hint" id="partTotal">Total part: $0</p>
+      <button class="cta" id="submitBtn" type="button">PASANG PART, LANJUT TUNING</button>
+    </section>
+
+    <section id="tuning" aria-labelledby="h-tuning">
+      <h2 id="h-tuning">3. <span class="accent">Tuning</span> ECU</h2>
+      <p class="sub">Boost, anti-lag, launch, revs, dan bangs. Slider langsung mengubah hasil dyno di bawah.</p>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">ECU MAP: BOOST SCALE</span><output class="cval" id="boostScaleVal">1.00x</output></div>
+        <input type="range" id="boostScale" aria-label="Boost scale ECU">
+        <div class="rangescale"><span id="boostScaleMin"></span><span id="boostScaleMax"></span></div>
+      </div>
+
+      <div class="ctl" id="boostGearCtl">
+        <div class="ctlhead"><span class="cname">BOOST BY GEAR</span><output class="cval" id="boostGearVal">100%</output></div>
+        <div id="boostGearRows"></div>
+        <p class="hint" id="boostGearHint">Share boost per gear. Di game minimal 40%.</p>
+      </div>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">ROLLING ANTI-LAG</span><output class="cval" id="rollingVal">0.0 BAR</output></div>
+        <div class="seg" role="group" aria-label="Rolling anti-lag">
+          <button type="button" id="rollingOff" aria-pressed="true">OFF</button>
+          <button type="button" id="rollingOn" aria-pressed="false">ON</button>
+        </div>
+        <input type="range" id="rollingBar" aria-label="Rolling anti-lag bar" min="0" max="1" step="0.1" value="0.8">
+        <div class="rangescale"><span>0.0 BAR</span><span>1.0 BAR</span></div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">LAUNCH CONTROL</span><output class="cval" id="launchVal">OFF</output></div>
+        <div class="seg" role="group" aria-label="Two step">
+          <button type="button" id="twoStepOff" aria-pressed="true">2-STEP OFF</button>
+          <button type="button" id="twoStepOn" aria-pressed="false">2-STEP ON</button>
+        </div>
+        <label for="launchRpm">Two-step RPM</label>
+        <input type="range" id="launchRpm" aria-label="Two-step RPM">
+        <div class="rangescale"><span id="launchMin"></span><span id="launchMax"></span></div>
+        <div class="seg" role="group" aria-label="Anti lag di garis launch">
+          <button type="button" id="alsLineOff" aria-pressed="true">ANTI-LAG LINE OFF</button>
+          <button type="button" id="alsLineOn" aria-pressed="false">ANTI-LAG LINE ON</button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">REVS: REV LIMIT</span><output class="cval" id="revVal">+0</output></div>
+        <input type="range" id="revAdd" aria-label="Tambahan rev limiter" min="0" max="500" step="50" value="0">
+        <div class="rangescale"><span>+0 RPM</span><span>+500 RPM</span></div>
+        <label for="limiterHard">Limiter hard (%)</label>
+        <input type="range" id="limiterHard" aria-label="Limiter hard persen" min="0" max="100" step="5" value="50">
+        <div class="seg" role="group" aria-label="Limiter cut">
+          <button type="button" id="cutFuel" aria-pressed="false">FUEL</button>
+          <button type="button" id="cutIgn" aria-pressed="true">IGNITION</button>
+        </div>
+      </div>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">BANGS</span><output class="cval" id="bangsVal">FACTORY</output></div>
+        <div class="seg" role="group" aria-label="Mode bangs">
+          <button type="button" id="bangsMode" aria-pressed="false">BANGS</button>
+          <button type="button" id="factoryMode" aria-pressed="true">FACTORY</button>
+        </div>
+        <label for="bangsRhythm">Rhythm</label>
+        <input type="range" id="bangsRhythm" aria-label="Rhythm bangs" min="0" max="100" step="5" value="30">
+        <label for="bangsTime">Time (detik)</label>
+        <input type="range" id="bangsTime" aria-label="Durasi bangs detik" min="0.3" max="3" step="0.1" value="1">
+        <label for="bangsFlame">Flame (%)</label>
+        <input type="range" id="bangsFlame" aria-label="Flame persen" min="0" max="100" step="5" value="50">
+        <div class="seg" role="group" aria-label="Upshift shot">
+          <button type="button" id="shotOff" aria-pressed="true">UPSHIFT OFF</button>
+          <button type="button" id="shotOn" aria-pressed="false">UPSHIFT SHOT</button>
+        </div>
+        <button class="cta" id="revItBtn" type="button">REV IT!</button>
+        <p class="hint" id="revHint" aria-live="polite">Tekan REV IT untuk sweep grafik dyno.</p>
+      </div>
+    </section>
+
+    <section id="config" aria-labelledby="h-config">
+      <h2 id="h-config">4. <span class="accent">Configuration</span></h2>
+      <p class="sub">Ban, gearbox, dan suspensi. Pengaruhnya ke traksi dan kecepatan per gear, bukan ke HP puncak.</p>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">TYRES: TEKANAN BAN</span><output class="cval green" id="tyreVal">1.00x</output></div>
+        <input type="range" id="tyreP" aria-label="Tekanan ban relatif" min="0.6" max="1.1" step="0.01" value="1">
+        <div class="rangescale"><span id="tyreMin"></span><span id="tyreMax"></span></div>
+        <p class="hint" id="tyreHint"></p>
+      </div>
+
+      <div class="ctl">
+        <div class="ctlhead"><span class="cname">GEARBOX: FINAL DRIVE</span><output class="cval" id="fdVal">-</output></div>
+        <input type="range" id="finalDrive" aria-label="Final drive">
+        <div class="rangescale"><span id="fdMin"></span><span id="fdMax"></span></div>
+        <div class="geargrid" id="gearRows"></div>
+        <canvas class="gearboxchart" id="gearChart" width="800" height="340" aria-label="Grafik RPM terhadap kecepatan per gear"></canvas>
+        <p class="hint">Rasio gear 0,75x sampai 1,25x dari stock. Angka kanan: kecepatan maksimum gear itu pada limiter.</p>
+      </div>
+
+      <div class="ctl" id="suspCtl">
+        <div class="ctlhead"><span class="cname">SUSPENSION: RIDE HEIGHT</span><output class="cval" id="rideVal">0 MM</output></div>
+        <input type="range" id="rideMm" aria-label="Ride height milimeter" min="-60" max="40" step="5" value="0">
+        <div class="rangescale"><span>-60 MM</span><span>+40 MM</span></div>
+        <label for="damping">Damping</label>
+        <input type="range" id="damping" aria-label="Damping suspensi" min="0" max="1" step="0.05" value="0.5">
+        <div class="rangescale"><span>SOFT</span><span>HARD</span></div>
+        <p class="hint" id="suspHint"></p>
+      </div>
+    </section>
+
+    <section id="dyno" aria-labelledby="h-dyno">
+      <h2 id="h-dyno">5. Hasil <span class="accent">Dyno</span></h2>
+      <p class="sub">Perhitungan memakai kurva dan batas dari data mobil yang sama seperti game.</p>
+      <div class="crt">
+        <div class="big"><span class="hp" id="crtHp">0 HP</span><span id="crtNm">0 NM</span></div>
+        <canvas id="dynoChart" width="800" height="420" aria-label="Grafik torsi dan power dyno"></canvas>
+      </div>
+      <dl class="peaks">
+        <div><dt>Peak power</dt><dd id="peakHp">-</dd></div>
+        <div><dt>Peak torque</dt><dd id="peakTq">-</dd></div>
+        <div><dt>Fuel limit</dt><dd id="fuelLimit">-</dd></div>
+        <div><dt>Referensi 1/4 mil</dt><dd id="refEt">-</dd></div>
+      </dl>
+      <div id="buildSummaryWrap">
+        <h3 style="font-family:'Press Start 2P',monospace;font-size:12px;margin:14px 0 0">RACIKAN</h3>
+        <ul class="buildlist" id="buildList"></ul>
+        <p class="hint" id="totalCost">Total: $0</p>
+      </div>
+      <div class="btnrow">
+        <button class="btn-share" id="shareBtn" type="button">SHARE BUILD</button>
+        <button class="btn-ghost" id="compareBtn" type="button" aria-pressed="false">BANDING STOCK</button>
+        <button class="btn-ghost" id="resetBtn" type="button">RESET</button>
+      </div>
+      <a class="cta" id="recoBtn" href="rekomendasi.html" style="text-decoration:none;text-align:center">REKOMENDASI SETTING</a>
+    </section>
+    <footer>Build by <a href="https://www.threads.com/@irsemoticon_" target="_blank" rel="noopener" style="color:#e8e8e8">Irse Surya Bagaskara</a><br>Angka dihitung dari data mobil game dengan rumus dyno yang sama. Rentang referensi 1/4 mil memakai data resmi tiap mobil.</footer>
+  </main>
+</div>
+
+<div class="stickybar">
+  <div class="inner">
+    <div class="nums"><span class="hpc" id="stickyHp">0 HP</span><br><span class="nmc" id="stickyNm">0 NM</span></div>
+    <a href="#dyno">LIHAT DYNO</a>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script>
+(function(){
+"use strict";
+var HPW=745.7, R2R=Math.PI*2/60;
+function $(id){return document.getElementById(id);}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+function fmt(n){return Math.round(n).toLocaleString('en-US');}
+function money(n){return '$'+fmt(n);}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function getPath(o,p){return p.split('.').reduce(function(a,k){return a==null?a:a[k];},o);}
+function setPath(o,p,v){var ks=p.split('.'),cur=o;for(var i=0;i<ks.length-1;i++){if(cur[ks[i]]==null||typeof cur[ks[i]]!=='object')cur[ks[i]]={};cur=cur[ks[i]];}cur[ks[ks.length-1]]=v;}
+function hermite(pts,x){
+  if(!pts||!pts.length)return 0;
+  if(x<=pts[0][0])return pts[0][1];
+  if(x>=pts[pts.length-1][0])return pts[pts.length-1][1];
+  var i=0;while(i<pts.length-2&&x>pts[i+1][0])i++;
+  var p0=pts[i],p1=pts[i+1],h=p1[0]-p0[0];
+  function slope(j){if(j===0)return (pts[1][1]-pts[0][1])/(pts[1][0]-pts[0][0]);if(j===pts.length-1)return (pts[pts.length-1][1]-pts[pts.length-2][1])/(pts[pts.length-1][0]-pts[pts.length-2][0]);return (pts[j+1][1]-pts[j-1][1])/(pts[j+1][0]-pts[j-1][0]);}
+  var m0=slope(i),m1=slope(i+1),t=(x-p0[0])/h,t2=t*t,t3=t2*t;
+  return (2*t3-3*t2+1)*p0[1]+(t3-2*t2+t)*h*m0+(-2*t3+3*t2)*p1[1]+(t3-t2)*h*m1;
+}
+function interp(pts,x){return hermite(pts,x);}
+
+var cars=window.RACE_CARS||[];
+var state={
+  carId:cars.length?cars[0].id:null,
+  selected:{}, // slot -> modId
+  boostScale:1.0, boostGears:[], rollingOn:false, rollingBar:0.8,
+  twoStep:false, launchRpm:3500, alsLine:false,
+  revAdd:0, limiterHard:50, cutIgn:true,
+  bangsMode:false, bangsRhythm:30, bangsTime:1, bangsFlame:50, shot:false,
+  tyreP:1.0, finalDrive:null, gearFactors:[], rideMm:0, damping:0.5,
+  compare:false, installed:false
+};
+function car(){return cars.find(function(c){return c.id===state.carId;})||cars[0];}
+
+function applyMods(base, selectedIds){
+  var s=clone(base);
+  var torqueMults=[];
+  var mods=base.mods||[];
+  mods.forEach(function(m){
+    if(selectedIds.indexOf(m.id)<0)return;
+    var e=m.effects||{};
+    if(e.set)Object.keys(e.set).forEach(function(k){setPath(s,k,e.set[k]);});
+    if(e.add)Object.keys(e.add).forEach(function(k){var cur=getPath(s,k)||0;setPath(s,k,cur+Number(e.add[k]));});
+    if(e.mul)Object.keys(e.mul).forEach(function(k){var cur=getPath(s,k)||0;setPath(s,k,cur*Number(e.mul[k]));});
+    if(e.boost_curve){ if(!s.turbo)s.turbo={}; s.turbo.boost_curve=clone(e.boost_curve); }
+    if(e.torque_mult)torqueMults.push(e.torque_mult);
+    if(e.boost_rpm_shift&&s.turbo&&s.turbo.boost_curve){s.turbo.boost_curve=s.turbo.boost_curve.map(function(p){return [p[0]+Number(e.boost_rpm_shift),p[1]];});}
+  });
+  return {spec:s,torqueMults:torqueMults};
+}
+
+function compute(){
+  var base=car();
+  var ids=Object.keys(state.selected).map(function(k){return state.selected[k];}).filter(Boolean);
+  var applied=applyMods(base,ids);
+  var s=applied.spec;
+  var en=s.engine||{}, tr=s.transmission||{}, ti=s.tires||{};
+  var limiter=(en.limiter_rpm||en.redline_rpm+200)+state.revAdd;
+  var idle=en.idle_rpm||900;
+  var tqPts=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
+  var hasTurbo=!!s.turbo;
+  var bPts=hasTurbo?(s.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];}):[[0,0],[1,0]];
+  var boostEff=hasTurbo?(s.turbo.efficiency||0.8):0;
+  var fuelKw=0;
+  if(en.fuel_limit_hp)fuelKw=en.fuel_limit_hp*HPW/1000;
+  else if(en.injector_cc)fuelKw=en.injector_cc*(en.cylinders||4)*0.9/5.62*HPW/1000;
+  var fuelNm=en.fuel_limit_nm||0, capKw=(en.power_cap_hp||0)*HPW/1000;
+  var clutch=tr.clutch_max_torque_nm||0;
+  var selfShifting=(tr.type==='automatic'||tr.type==='dct');
+  function torqueAt(rpm){
+    var t=hermite(tqPts,rpm);
+    applied.torqueMults.forEach(function(c){t*=hermite(c,rpm);});
+    return t;
+  }
+  function torqueWot(rpm,boost){
+    var t=torqueAt(rpm)*(1+boost*boostEff);
+    if(fuelKw>0)t=Math.min(t,fuelKw*1000/Math.max(rpm*R2R,1));
+    if(fuelNm>0)t=Math.min(t,fuelNm);
+    if(capKw>0)t=Math.min(t,capKw*1000/Math.max(rpm*R2R,1));
+    return t;
+  }
+  function dynoTorque(rpm,scale){
+    return torqueWot(rpm,Math.max(hermite(bPts,rpm),0)*(scale==null?state.boostScale:scale));
+  }
+  function shownTorque(rpm,scale){
+    var t=dynoTorque(rpm,scale);
+    return selfShifting&&clutch>0?Math.min(t,clutch):t;
+  }
+  function peak(fn){
+    var best={v:-Infinity,rpm:0};
+    for(var r=idle;r<=limiter;r+=50){var v=fn(r);if(v>best.v)best={v:v,rpm:r};}
+    return best;
+  }
+  var pPow=peak(function(r){return shownTorque(r)*r*R2R/1000;});
+  var pTq=peak(function(r){return shownTorque(r);});
+  var gearRatios=(tr.gear_ratios||[]).map(function(g,i){var f=state.gearFactors[i];return g*(f==null?1:f);});
+  var finalD=state.finalDrive||tr.final_drive||3.7;
+  return {spec:s,en:en,tr:tr,ti:ti,torqueAt:torqueAt,torqueWot:torqueWot,dynoTorque:dynoTorque,shownTorque:shownTorque,
+    peakHp:pPow.v*1000/HPW,peakHpRpm:pPow.rpm,peakTq:pTq.v,peakTqRpm:pTq.rpm,
+    fuelHp:fuelKw>0?fuelKw*1000/HPW:0,limiter:limiter,idle:idle,hasTurbo:hasTurbo,selfShifting:selfShifting,
+    gearRatios:gearRatios,finalDrive:finalD,selectedIds:ids};
+}
+
+function paintRange(el){
+  var min=parseFloat(el.min),max=parseFloat(el.max),v=parseFloat(el.value);
+  var p=max>min?((v-min)/(max-min)*100):50;
+  el.style.setProperty('--p',p+'%');
+}
+function syncRange(el){paintRange(el);}
+
+var compCache=null;
+function drawDyno(progress){
+  var r=compCache; if(!r)return;
+  var cv=$('dynoChart'),ctx=cv.getContext('2d');
+  var W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#021203';ctx.fillRect(0,0,W,H);
+  var L=46,R=W-16,T=18,B=H-42;
+  ctx.strokeStyle='rgba(120,255,170,0.18)';ctx.lineWidth=1;ctx.setLineDash([4,5]);
+  for(var i=0;i<=4;i++){var y=T+(B-T)*i/4;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(R,y);ctx.stroke();}
+  ctx.setLineDash([]);
+  var maxT=0,maxP=0;
+  for(var rpm=r.idle;rpm<=r.limiter;rpm+=50){maxT=Math.max(maxT,r.shownTorque(rpm));maxP=Math.max(maxP,r.shownTorque(rpm)*rpm*R2R/1000);}
+  if(maxT<=0)maxT=1;if(maxP<=0)maxP=1;
+  function X(rpm){return L+(R-L)*(rpm-r.idle)/Math.max(1,(r.limiter-r.idle));}
+  function YT(t){return B-(B-T)*(t/maxT*0.92);}
+  function YP(p){return B-(B-T)*(p/maxP*0.92);}
+  ctx.fillStyle='#8dffb4';ctx.font='20px VT323, monospace';
+  ctx.fillText(fmt(maxT)+' NM',L,T+2);
+  ctx.fillStyle='#ff5a5a';ctx.fillText(fmt(maxP*1000/HPW)+' HP',R-110,T+2);
+  ctx.fillStyle='#8dffb4';
+  for(var k=0;k<=4;k++){var rr=r.idle+(r.limiter-r.idle)*k/4;ctx.fillText(Math.round(rr/1000)+'k',X(rr)-12,H-18);}
+  function plot(fn,sy,color,width,dash){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dash||[]);
+    ctx.beginPath();
+    for(var rpm=r.idle;rpm<=r.limiter;rpm+=25){
+      if(progress!=null&&rpm>r.idle+(r.limiter-r.idle)*progress)break;
+      var x=X(rpm),y=sy(fn(rpm));
+      if(rpm===r.idle)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  if(state.compare){
+    plot(function(rpm){return r.dynoTorque(rpm,1);},YT,'rgba(180,180,180,0.75)',2,[9,7]);
+  }
+  plot(function(rpm){return r.shownTorque(rpm);},YT,'#f2f2f2',4);
+  plot(function(rpm){return r.shownTorque(rpm)*rpm*R2R/1000;},YP,'#ff3b46',4);
+  if(progress!=null&&progress<1){
+    var xr=X(r.idle+(r.limiter-r.idle)*progress);
+    ctx.strokeStyle='#8dffb4';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(xr,T);ctx.lineTo(xr,B);ctx.stroke();
+  }
+  if(progress==null)drawGearChart(r);
+}
+function drawGearChart(r){
+  var cv=$('gearChart');if(!cv)return;
+  var ctx=cv.getContext('2d'),W=cv.width,H=cv.height;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+  var L=44,Rm=W-14,T=16,B=H-36;
+  ctx.strokeStyle='rgba(120,255,170,0.18)';ctx.setLineDash([4,5]);
+  for(var i=0;i<=3;i++){var y=T+(B-T)*i/3;ctx.beginPath();ctx.moveTo(L,y);ctx.lineTo(Rm,y);ctx.stroke();}
+  ctx.setLineDash([]);
+  ctx.fillStyle='#8dffb4';ctx.font='20px VT323, monospace';
+  ctx.fillText('RPM x1000',L,T+2);ctx.fillStyle='#ff5a5a';ctx.fillText('KM/H',Rm-70,T+2);
+  var tireR=(r.ti.radius_m||0.32);
+  var maxKmh=0;
+  r.gearRatios.forEach(function(g){var v=r.limiter*R2R/(Math.max(g*r.finalDrive,0.001))*tireR*3.6;maxKmh=Math.max(maxKmh,v);});
+  if(maxKmh<=0)maxKmh=300;
+  ctx.strokeStyle='#f2f2f2';ctx.lineWidth=3;
+  r.gearRatios.forEach(function(g,gi){
+    var prev=null;
+    ctx.beginPath();
+    for(var rpm=r.idle;rpm<=r.limiter;rpm+=100){
+      var kmh=rpm*R2R/(g*r.finalDrive)*tireR*3.6;
+      var x=L+(Rm-L)*(kmh/maxKmh), y=B-(B-T)*((rpm/1000)/((r.limiter+400)/1000));
+      if(rpm===r.idle)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      prev=kmh;
+    }
+    ctx.stroke();
+    ctx.fillStyle='#8dffb4';ctx.fillText(String(gi+1),L+8+gi*26,T+24);
+  });
+  ctx.fillStyle='#8dffb4';ctx.fillText('0',L,H-10);ctx.fillText(fmt(maxKmh)+' KM/H',Rm-110,H-10);
+}
+
+function totalPartCost(){
+  var base=car(),sum=0;
+  Object.keys(state.selected).forEach(function(slot){
+    var m=(base.mods||[]).find(function(x){return x.id===state.selected[slot];});
+    if(m&&m.price)sum+=Number(m.price);
+  });
+  return sum;
+}
+function modLocked(m){
+  var needs=m.needs||[];
+  return needs.some(function(n){return Object.values(state.selected).indexOf(n)<0;});
+}
+function renderSlots(){
+  var base=car();
+  var wrap=$('slots');wrap.innerHTML='';
+  var bySlot={};
+  (base.mods||[]).forEach(function(m){(bySlot[m.slot]=bySlot[m.slot]||[]).push(m);});
+  Object.keys(bySlot).sort().forEach(function(slot){
+    var div=document.createElement('div');div.className='slot';
+    var h=document.createElement('h3');
+    var selId=state.selected[slot]||'';
+    var selMod=(base.mods||[]).find(function(x){return x.id===selId;});
+    h.innerHTML='<span>'+slot.toUpperCase().replace(/_/g,' ')+'</span><span class="slotprice">'+(selMod&&selMod.price?money(selMod.price):'')+'</span>';
+    div.appendChild(h);
+    function addOpt(id,name,desc,price,m){
+      var b=document.createElement('button');b.type='button';b.className='opt';
+      b.setAttribute('role','radio');b.setAttribute('aria-checked',id===selId?'true':'false');
+      var locked=m?modLocked(m):false;
+      if(locked)b.disabled=true;
+      b.innerHTML='<span><span class="oname"></span><br><span class="odesc"></span></span><span class="oprice"></span>';
+      b.querySelector('.oname').textContent=name;
+      b.querySelector('.odesc').textContent=desc||'';
+      b.querySelector('.oprice').textContent=price?money(price):'$0';
+      if(locked){
+        var n=document.createElement('div');n.className='locknote';
+        n.textContent='Terkunci. Butuh: '+(m.needs||[]).join(', ');
+        div.appendChild(b);div.appendChild(n);
+      }else{
+        div.appendChild(b);
+      }
+      b.addEventListener('click',function(){
+        if(id)state.selected[slot]=id;else delete state.selected[slot];
+        state.installed=false;
+        renderSlots();refresh();
+      });
+    }
+    addOpt('','Stock','Tanpa part slot ini',0,null);
+    bySlot[slot].forEach(function(m){addOpt(m.id,m.name,m.short||m.desc||'',m.price||0,m);});
+    wrap.appendChild(div);
+  });
+  $('partTotal').textContent='Total part: '+money(totalPartCost());
+}
+
+function renderCar(){
+  var c=car();if(!c)return;
+  $('carImg').src=c.sprite;$('carImg').alt='Sprite samping '+c.name;
+  $('carImg').onerror=function(){this.style.display='none';};
+  $('carImg').onload=function(){this.style.display='';};
+  $('carName').textContent=c.name;
+  $('carTag').textContent=c.tagline||'';
+  var en=c.engine||{},ch=c.chassis||{};
+  var chips=[
+    ['Harga','<b>'+money(c.price||0)+'</b>'],['Drive','<b>'+ch.drive+'</b>'],
+    ['Mesin','<b>'+en.layout+' '+en.displacement_l+'L</b>'],['Induksi','<b>'+(en.induction||'-')+'</b>'],
+    ['Massa','<b>'+fmt(ch.mass_kg||0)+' kg</b>'],['Gear','<b>'+((c.transmission||{}).gear_ratios||[]).length+'</b>']
+  ];
+  $('carChips').innerHTML=chips.map(function(x){return '<span class="chip">'+x[0]+': '+x[1]+'</span>';}).join('');
+  var tl=c.tune_limits||{};
+  var fdR=tl.final_drive||[ (c.transmission.final_drive*0.85), (c.transmission.final_drive*1.15) ];
+  var bsR=tl.boost_scale||[0.6,1.3];
+  var fdEl=$('finalDrive');fdEl.min=fdR[0];fdEl.max=fdR[1];fdEl.step=0.01;fdEl.value=state.finalDrive||c.transmission.final_drive;
+  $('fdMin').textContent=Number(fdR[0]).toFixed(2)+' : 1';$('fdMax').textContent=Number(fdR[1]).toFixed(2)+' : 1';
+  var bsEl=$('boostScale');bsEl.min=bsR[0];bsEl.max=bsR[1];bsEl.step=0.01;bsEl.value=state.boostScale;
+  $('boostScaleMin').textContent=Number(bsR[0]).toFixed(2)+'x';$('boostScaleMax').textContent=Number(bsR[1]).toFixed(2)+'x';
+  var la=c.launch||{};
+  // applyMods may alter launch defaults; gearFactors reset when car changes handled in select handler
+  var lmin=la.min_rpm||((en.idle_rpm||900)+500),lmax=Math.min(la.max_rpm||en.redline_rpm,(en.limiter_rpm||en.redline_rpm+200)-100);
+  var lr=$('launchRpm');lr.min=lmin;lr.max=lmax;lr.step=50;lr.value=clamp(state.launchRpm,lmin,lmax);
+  $('launchMin').textContent=fmt(lmin)+' RPM';$('launchMax').textContent=fmt(lmax)+' RPM';
+  var tyreBase=(c.tires&&c.tires.mu_peak>=2.2)?0.7:((c.tires&&c.tires.mu_peak>=1.6)?1.6:2.2);
+  $('tyreMin').textContent=(tyreBase*0.6).toFixed(2)+' BAR';$('tyreMax').textContent=(tyreBase*1.1).toFixed(2)+' BAR';
+  renderGearRows();renderBoostGearRows();
+}
+function renderGearRows(){
+  var c=car(),ratios=(c.transmission||{}).gear_ratios||[];
+  var wrap=$('gearRows');wrap.innerHTML='';
+  var head=document.createElement('div');head.className='gnum';head.textContent='GEAR';
+  var sp=document.createElement('div');sp.textContent='POSISI SLIDER = RASIO';
+  var hv=document.createElement('div');hv.textContent='RATIO';hv.style.textAlign='right';
+  var hk=document.createElement('div');hk.textContent='MAX KM/H';hk.style.textAlign='right';
+  wrap.append(head,sp,hv,hk);
+  ratios.forEach(function(g,i){
+    var n=document.createElement('div');n.className='gnum';n.textContent=String(i+1);
+    var inp=document.createElement('input');inp.type='range';inp.min=0.75;inp.max=1.25;inp.step=0.01;
+    inp.value=state.gearFactors[i]==null?1:state.gearFactors[i];
+    inp.setAttribute('aria-label','Faktor rasio gear '+(i+1));
+    syncRange(inp);
+    var val=document.createElement('div');val.className='gval';val.id='gval'+i;
+    var kmh=document.createElement('div');kmh.className='gkmh';kmh.id='gkmh'+i;
+    inp.addEventListener('input',function(){state.gearFactors[i]=parseFloat(inp.value);syncRange(inp);refresh();});
+    wrap.append(n,inp,val,kmh);
+  });
+}
+function renderBoostGearRows(){
+  var c=car(),n=((c.transmission||{}).gear_ratios||[]).length;
+  var wrap=$('boostGearRows');wrap.innerHTML='';
+  for(var i=0;i<n;i++){
+    var div=document.createElement('div');
+    div.innerHTML='<label></label>';
+    var lab=div.querySelector('label');lab.textContent='Gear '+(i+1);
+    lab.setAttribute('for','bg'+i);
+    var inp=document.createElement('input');inp.type='range';inp.id='bg'+i;inp.min=40;inp.max=100;inp.step=1;
+    inp.value=state.boostGears[i]==null?100:state.boostGears[i];
+    inp.setAttribute('aria-label','Boost share gear '+(i+1)+' persen');
+    syncRange(inp);
+    inp.addEventListener('input',function(idx){return function(){state.boostGears[idx]=parseInt(inp.value,10);syncRange(inp);$('boostGearVal').textContent=Math.round(state.boostGears[idx])+'% G'+(idx+1);refresh();};}(i));
+    div.appendChild(inp);wrap.appendChild(div);
+  }
+  $('boostGearHint').textContent=compCache&&compCache.hasTurbo?'Di game share minimal 40%, gear yang tidak disentuh tetap 100%.':'Mobil ini tidak punya turbo: boost by gear tidak berlaku.';
+  var dis=!compCache||!compCache.hasTurbo;
+  wrap.querySelectorAll('input').forEach(function(x){x.disabled=dis;});
+  $('boostScale').disabled=dis;
+}
+
+function refresh(){
+  compCache=compute();
+  var r=compCache;
+  $('boostScaleVal').textContent=Number(state.boostScale).toFixed(2)+'x';
+  $('fdVal').textContent=Number(r.finalDrive).toFixed(2)+' : 1';
+  $('launchVal').textContent=(state.twoStep?fmt(state.launchRpm)+' RPM':'OFF');
+  $('revVal').textContent='+'+state.revAdd;
+  $('bangsVal').textContent=state.bangsMode?'BANGS':'FACTORY';
+  $('rollingVal').textContent=state.rollingOn?Number(state.rollingBar).toFixed(1)+' BAR':'0.0 BAR';
+  var tyreBase=(r.ti.mu_peak>=2.2)?0.7:((r.ti.mu_peak>=1.6)?1.6:2.2);
+  $('tyreVal').textContent=(tyreBase*state.tyreP).toFixed(2)+' BAR';
+  var gain=r.ti.mu_peak<1.6?0.04:(r.ti.mu_peak<2.2?0.05:0.06);
+  var u=(state.tyreP-0.8)/0.2;var g=1+gain*(1-u*u);
+  $('tyreHint').textContent='Grip ban x'+g.toFixed(3)+' (titik manis di 0.80x). HP dyno tidak berubah, traksi launch yang berubah.';
+  // gear rows values
+  r.gearRatios.forEach(function(gr,i){
+    var gv=$('gval'+i),gk=$('gkmh'+i);if(!gv)return;
+    gv.textContent=gr.toFixed(2);
+    var kmh=r.limiter*R2R/(gr*r.finalDrive)*(r.ti.radius_m||0.32)*3.6;
+    gk.textContent=fmt(kmh);
+  });
+  // suspension
+  var adjustable=r.spec.chassis&&(r.spec.chassis.adjustable===true);
+  $('rideMm').disabled=!adjustable;$('damping').disabled=!adjustable;
+  $('rideVal').textContent=(state.rideMm>0?'+':'')+state.rideMm+' MM';
+  $('suspHint').textContent=adjustable?('CG berubah '+(state.rideMm/1000).toFixed(3)+' m, drag x'+(1+0.0004*state.rideMm).toFixed(4)+'. Damping mengatur kecepatan transfer beban.'):'Pasang coilover/air suspension dulu agar ride height dan damping aktif.';
+  // peaks
+  $('crtHp').textContent=fmt(r.peakHp)+' HP';
+  $('crtNm').textContent=fmt(r.peakTq)+' NM';
+  $('stickyHp').textContent=fmt(r.peakHp)+' HP';
+  $('stickyNm').textContent=fmt(r.peakTq)+' NM';
+  $('peakHp').textContent=fmt(r.peakHp)+' hp @ '+fmt(r.peakHpRpm);
+  $('peakTq').textContent=fmt(r.peakTq)+' Nm @ '+fmt(r.peakTqRpm);
+  $('fuelLimit').textContent=r.fuelHp?fmt(r.fuelHp)+' hp':'-';
+  var ref=r.spec.reference||{};
+  $('refEt').textContent=ref.et_quarter_s?ref.et_quarter_s.join(' - ')+' dtk':'-';
+  var total=Number(car().price||0)+totalPartCost();
+  $('budgetPill').textContent=money(total);
+  $('totalCost').textContent='Total mobil + part: '+money(total)+' (part saja '+money(totalPartCost())+')';
+  // build list
+  var ul=$('buildList');ul.innerHTML='';
+  r.selectedIds.forEach(function(id){
+    var m=(car().mods||[]).find(function(x){return x.id===id;});
+    if(!m)return;
+    var li=document.createElement('li');
+    li.innerHTML='<b></b> <span></span>';
+    li.querySelector('b').textContent=m.name;
+    li.querySelector('span').textContent=(m.price?('('+money(m.price)+')'):'');
+    ul.appendChild(li);
+  });
+  if(!r.selectedIds.length){var li=document.createElement('li');li.textContent='Belum ada part dipasang. Racikan masih stock.';ul.appendChild(li);}
+  drawDyno(null);
+  renderBoostGearRowsState();
+  var rb=$('recoBtn'); if(rb) rb.href='rekomendasi.html'+location.hash;
+}
+function renderBoostGearRowsState(){
+  var dis=!compCache||!compCache.hasTurbo;
+  document.querySelectorAll('#boostGearRows input').forEach(function(x){x.disabled=dis;});
+  $('boostScale').disabled=dis;$('rollingOn').disabled=dis;$('rollingOff').disabled=dis;$('rollingBar').disabled=dis||!state.rollingOn;
+}
+
+function toast(msg){
+  var t=$('toast');t.textContent=msg;t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');},2400);
+}
+function segPair(onId,offId,get,set){
+  var on=$(onId),off=$(offId);
+  function paint(){on.setAttribute('aria-pressed',get()?'true':'false');off.setAttribute('aria-pressed',get()?'false':'true');}
+  on.addEventListener('click',function(){set(true);paint();refresh();});
+  off.addEventListener('click',function(){set(false);paint();refresh();});
+  paint();
+}
+function init(){
+  var sel=$('carSelect');
+  cars.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);sel.appendChild(o);});
+  sel.addEventListener('change',function(){
+    state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.installed=false;
+    var c=car();state.launchRpm=(c.launch&&c.launch.default_rpm)||3500;
+    renderCar();renderSlots();refresh();
+  });
+  // restore from hash
+  try{
+    if(location.hash.indexOf('#build=')===0){
+      var payload=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7).replace(/-/g,'+').replace(/_/g,'/')))));
+      if(payload&&payload.car&&cars.some(function(c){return c.id===payload.car;})){
+        state.carId=payload.car;sel.value=payload.car;
+        state.selected=payload.mods||{};state.boostScale=payload.boostScale||1;
+        state.boostGears=payload.boostGears||[];state.rollingOn=!!payload.rollingOn;state.rollingBar=payload.rollingBar||0.8;
+        state.twoStep=!!payload.twoStep;state.launchRpm=payload.launchRpm||3500;state.alsLine=!!payload.alsLine;
+        state.revAdd=payload.revAdd||0;state.limiterHard=payload.limiterHard||50;state.cutIgn=payload.cutIgn!==false;
+        state.bangsMode=!!payload.bangsMode;state.finalDrive=payload.finalDrive||null;state.gearFactors=payload.gearFactors||[];
+        state.tyreP=payload.tyreP||1;state.rideMm=payload.rideMm||0;state.damping=payload.damping==null?0.5:payload.damping;
+        $('boostScale').value=state.boostScale;$('launchRpm').value=state.launchRpm;$('revAdd').value=state.revAdd;
+        $('limiterHard').value=state.limiterHard;$('tyreP').value=state.tyreP;$('rideMm').value=state.rideMm;$('damping').value=state.damping;$('rollingBar').value=state.rollingBar;
+      }
+    }
+  }catch(e){/* hash tidak valid: mulai dari default */}
+  var c0=car();state.launchRpm=(c0.launch&&c0.launch.default_rpm)||3500;
+  if(state.finalDrive==null)state.finalDrive=c0.transmission.final_drive;
+  renderCar();renderSlots();
+  // ranges
+  [['boostScale',function(v){state.boostScale=parseFloat(v);syncRange(this);}],
+   ['launchRpm',function(v){state.launchRpm=parseFloat(v);syncRange(this);}],
+   ['revAdd',function(v){state.revAdd=parseInt(v,10);syncRange(this);}],
+   ['limiterHard',function(v){state.limiterHard=parseInt(v,10);syncRange(this);}],
+   ['tyreP',function(v){state.tyreP=parseFloat(v);syncRange(this);}],
+   ['finalDrive',function(v){state.finalDrive=parseFloat(v);syncRange(this);}],
+   ['rideMm',function(v){state.rideMm=parseInt(v,10);syncRange(this);}],
+   ['damping',function(v){state.damping=parseFloat(v);syncRange(this);}],
+   ['rollingBar',function(v){state.rollingBar=parseFloat(v);syncRange(this);}],
+   ['bangsRhythm',function(v){state.bangsRhythm=parseInt(v,10);syncRange(this);}],
+   ['bangsTime',function(v){state.bangsTime=parseFloat(v);syncRange(this);}],
+   ['bangsFlame',function(v){state.bangsFlame=parseInt(v,10);syncRange(this);}]
+  ].forEach(function(pair){
+    var el=$(pair[0]);syncRange(el);
+    el.addEventListener('input',function(){pair[1].call(el,el.value);refresh();});
+  });
+  segPair('rollingOn','rollingOff',function(){return state.rollingOn;},function(v){state.rollingOn=v;});
+  segPair('twoStepOn','twoStepOff',function(){return state.twoStep;},function(v){state.twoStep=v;});
+  segPair('alsLineOn','alsLineOff',function(){return state.alsLine;},function(v){state.alsLine=v;});
+  segPair('cutIgn','cutFuel',function(){return state.cutIgn;},function(v){state.cutIgn=v;});
+  segPair('bangsMode','factoryMode',function(){return state.bangsMode;},function(v){state.bangsMode=v;});
+  segPair('shotOn','shotOff',function(){return state.shot;},function(v){state.shot=v;});
+  $('submitBtn').addEventListener('click',function(){
+    state.installed=true;refresh();
+    document.getElementById('tuning').scrollIntoView({behavior:'smooth'});
+    toast('PART TERPASANG. LANJUT TUNING');
+  });
+  $('backTop').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
+  $('revItBtn').addEventListener('click',function(){
+    var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(reduced){drawDyno(null);$('revHint').textContent='Sweep dilewati karena reduced motion aktif. Grafik tetap diperbarui.';return;}
+    var t0=performance.now(),dur=900;
+    $('revHint').textContent='Sweep dyno berjalan...';
+    function frame(t){
+      var p=Math.min(1,(t-t0)/dur);
+      drawDyno(p);
+      if(p<1)requestAnimationFrame(frame);else{$('revHint').textContent='Sweep selesai. Peak '+(compCache?fmt(compCache.peakHp)+' HP':'-')+'.';}
+    }
+    requestAnimationFrame(frame);
+  });
+  $('compareBtn').addEventListener('click',function(){
+    state.compare=!state.compare;this.setAttribute('aria-pressed',state.compare?'true':'false');drawDyno(null);
+  });
+  $('resetBtn').addEventListener('click',function(){
+    state.selected={};state.boostScale=1;state.boostGears=[];state.rollingOn=false;state.twoStep=false;state.alsLine=false;
+    state.revAdd=0;state.limiterHard=50;state.cutIgn=true;state.bangsMode=false;state.shot=false;
+    state.tyreP=1;state.gearFactors=[];state.rideMm=0;state.damping=0.5;state.finalDrive=car().transmission.final_drive;state.compare=false;
+    $('compareBtn').setAttribute('aria-pressed','false');
+    ['boostScale','launchRpm','revAdd','limiterHard','tyreP','finalDrive','rideMm','damping','rollingBar'].forEach(function(id){var el=$(id);syncRange(el);});
+    $('boostScale').value=1;$('revAdd').value=0;$('limiterHard').value=50;$('tyreP').value=1;$('rideMm').value=0;$('damping').value=0.5;
+    renderSlots();renderGearRows();renderBoostGearRows();refresh();toast('RACIKAN DIRESET KE STOCK');
+  });
+  $('shareBtn').addEventListener('click',function(){
+    var payload={car:state.carId,mods:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,
+      rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,
+      revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,
+      finalDrive:state.finalDrive,gearFactors:state.gearFactors,tyreP:state.tyreP,rideMm:state.rideMm,damping:state.damping};
+    var enc=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    var url=location.href.split('#')[0]+'#build='+enc;
+    history.replaceState(null,'','#build='+enc);
+    function done(){toast('LINK RACIKAN DISALIN');}
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url).then(done,function(){toast('LINK ADA DI ADDRESS BAR');});}
+    else toast('LINK ADA DI ADDRESS BAR');
+  });
+  // step highlight on scroll (simple)
+  var links=document.querySelectorAll('nav.steps a');
+  function onScroll(){
+    var ids=['mobil','part','tuning','config','dyno'],cur='mobil';
+    ids.forEach(function(id){var el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<160)cur=id;});
+    links.forEach(function(a){a.setAttribute('aria-current',a.dataset.step===cur?'true':'false');});
+  }
+  document.addEventListener('scroll',onScroll,{passive:true});onScroll();
+  refresh();
+}
+document.addEventListener('DOMContentLoaded',init);
+})();
+</script>
+</body>
+</html>
