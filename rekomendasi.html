@@ -50,6 +50,9 @@
   .buildcard img{width:150px;height:auto;aspect-ratio:4/1;object-fit:contain;image-rendering:pixelated}
   .buildcard .bname{font-family:"Press Start 2P",monospace;font-size:13px;line-height:1.5}
   .buildcard .bsub{color:var(--muted);font-size:19px}
+  .buildcard .carbox{position:relative;width:150px;flex:none}
+  .buildcard .carbox img.main{width:100%;height:auto;display:block;image-rendering:pixelated}
+  .buildcard .carbox img.wheel{position:absolute;transform:translate(-50%,-50%);image-rendering:pixelated}
   .deltabox{background:#031007;border:2px solid #2c3a2f;border-radius:4px;padding:10px;margin-top:10px;font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.8}
   .deltabox .now{color:var(--muted)}
   .deltabox .new{color:var(--crt)}
@@ -107,7 +110,7 @@
         <button type="button" role="radio" data-mode="top" aria-checked="false">TOP<br>SPEED</button>
       </div>
       <div class="buildcard" style="margin-top:12px">
-        <img id="buildImg" width="600" height="150" fetchpriority="high" alt="Sprite mobil dari racikan yang dibaca">
+        <span class="carbox" id="buildBox"><img class="main" id="buildImg" width="600" height="150" fetchpriority="high" alt="Sprite mobil dari racikan yang dibaca"><img class="wheel" id="buildWheelR" width="256" height="256" alt=""><img class="wheel" id="buildWheelF" width="256" height="256" alt=""></span>
         <div>
           <div class="bname" id="buildName">-</div>
           <div class="bsub" id="buildParts">-</div>
@@ -327,12 +330,31 @@ function recommend(){
   return {cards:cards,patch:patch,cur:cur,recoPeak:recoPeak};
 }
 
+function positionBuildWheels(c){
+  var wr=document.getElementById('buildWheelR'),wf=document.getElementById('buildWheelF'),box=document.getElementById('buildBox');
+  if(!wr||!wf)return;
+  if(!c.sprite){wr.style.display='none';wf.style.display='none';return;}
+  var v=c.visual||{};
+  var sr=v.sprite_rect||[0,1.44,v.length||4.5,1.44];
+  var L=sr[2],H=sr[3],x0=sr[0],topY=sr[1];
+  if(box)box.style.aspectRatio=L+' / '+H;
+  function place(el,axle,radius,spr){
+    if(!spr){el.style.display='none';return;}
+    el.style.display='';el.src=spr;
+    el.style.left=((axle-x0)/L*100)+'%';
+    el.style.top=((topY-radius)/H*100)+'%';
+    el.style.width=(2*radius/L*100)+'%';
+  }
+  var radii=v.wheel_sprite_radius||[v.wheel_radius_rear||0.32,v.wheel_radius_front||0.32];
+  place(wr,v.rear_axle||L*0.25,radii[0]||0.32,c.wheel_rear);
+  place(wf,v.front_axle||L*0.75,radii[1]||radii[0]||0.32,c.wheel_front);
+}
 function render(){
   if(!base)return;
   var r=recommend();
   $('modePill').textContent=mode.toUpperCase()==='DRAG'?'DRAG':(mode.toUpperCase()==='SEIMBANG'?'SEIMBANG':'TOP SPD');
   document.querySelectorAll('.modes button').forEach(function(b){b.setAttribute('aria-checked',b.dataset.mode===mode?'true':'false');});
-  $('buildImg').src=base.sprite;
+  $('buildImg').src=base.sprite;positionBuildWheels(base);
   $('buildImg').alt='Sprite samping '+base.name;
   $('buildName').textContent=base.name;
   var parts=Object.values(payload.mods||{}).filter(Boolean);

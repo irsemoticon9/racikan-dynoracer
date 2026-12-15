@@ -59,7 +59,9 @@
   h2 .accent{color:var(--red-hot)}
   .sub{color:var(--muted);margin:0 0 10px;font-size:19px}
   .carstage{background:radial-gradient(ellipse at 50% 78%, #3a1518 0%, #141416 55%, #0b0b0d 100%);border:2px solid #000;outline:1px solid var(--line);padding:10px 6px 4px;text-align:center}
-  .carstage img.main{width:100%;height:auto;aspect-ratio:4/1;object-fit:contain;image-rendering:pixelated}
+  .carbox{position:relative;width:100%}
+  .carbox img.main{width:100%;height:auto;display:block;image-rendering:pixelated}
+  .carbox img.wheel{position:absolute;transform:translate(-50%,-50%);image-rendering:pixelated}
   .carname{font-family:"Press Start 2P",monospace;font-size:15px;margin:10px 0 2px}
   .tagline{color:var(--muted);margin:0 0 8px}
   .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -176,7 +178,7 @@
       <label for="carSelect">Mobil</label>
       <select id="carSelect"></select>
       <div class="carstage">
-        <img class="main" id="carImg" width="800" height="200" fetchpriority="high" alt="Sprite samping mobil terpilih">
+        <div class="carbox" id="carBox"><img class="main" id="carImg" width="800" height="200" fetchpriority="high" alt="Sprite samping mobil terpilih"><img class="wheel" id="wheelR" width="256" height="256" alt=""><img class="wheel" id="wheelF" width="256" height="256" alt=""></div>
         <p class="carname" id="carName">-</p>
         <p class="tagline" id="carTag">-</p>
       </div>
@@ -361,7 +363,7 @@ function interp(pts,x){return hermite(pts,x);}
 
 var carIndex=window.RACE_CARS_INDEX||[];var carCache={};var currentCar=null;
 var state={
-  carId:carIndex.length?carIndex[0].id:null,
+  carId:(carIndex.find(function(c){return c.id==='mikawa_oikaze';})||carIndex[0]||{}).id||null,
   selected:{}, // slot -> modId
   boostScale:1.0, boostGears:[], rollingOn:false, rollingBar:0.8,
   twoStep:false, launchRpm:3500, alsLine:false,
@@ -574,11 +576,31 @@ function renderSlots(){
   $('partTotal').textContent='Total part: '+money(totalPartCost());
 }
 
+function positionWheels(c){
+  var wr=document.getElementById('wheelR'),wf=document.getElementById('wheelF'),box=document.getElementById('carBox');
+  if(!wr||!wf)return;
+  if(!c.sprite){wr.style.display='none';wf.style.display='none';return;}
+  var v=c.visual||{};
+  var sr=v.sprite_rect||[0,1.44,v.length||4.5,1.44];
+  var L=sr[2],H=sr[3],x0=sr[0],topY=sr[1];
+  if(box)box.style.aspectRatio=L+' / '+H;
+  function place(el,axle,radius,spr){
+    if(!spr){el.style.display='none';return;}
+    el.style.display='';el.src=spr;
+    el.style.left=((axle-x0)/L*100)+'%';
+    el.style.top=((topY-radius)/H*100)+'%';
+    el.style.width=(2*radius/L*100)+'%';
+  }
+  var radii=v.wheel_sprite_radius||[v.wheel_radius_rear||0.32,v.wheel_radius_front||0.32];
+  place(wr,v.rear_axle||L*0.25,radii[0]||0.32,c.wheel_rear);
+  place(wf,v.front_axle||L*0.75,radii[1]||radii[0]||0.32,c.wheel_front);
+}
 function renderCar(){
   var c=car();if(!c)return;
   $('carImg').src=c.sprite;$('carImg').alt='Sprite samping '+c.name;
   $('carImg').onerror=function(){this.style.display='none';};
   $('carImg').onload=function(){this.style.display='';};
+  positionWheels(c);
   $('carName').textContent=c.name;
   $('carTag').textContent=c.tagline||'';
   var en=c.engine||{},ch=c.chassis||{};

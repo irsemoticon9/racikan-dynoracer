@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<!-- DynoRacer car tyre: a true ring (tools/art/wheel_fit.py) -->
+<defs><radialGradient id="t" gradientUnits="userSpaceOnUse" cx="128.000" cy="128.000" r="127.493"><stop offset="0" stop-color="#141416"/><stop offset="0.6851" stop-color="#141416"/><stop offset="0.7069" stop-color="#18181a"/><stop offset="0.7224" stop-color="#343539"/><stop offset="0.8033" stop-color="#3e3f44"/><stop offset="0.8903" stop-color="#323337"/><stop offset="0.9152" stop-color="#222325"/><stop offset="0.9743" stop-color="#1e1f21"/><stop offset="0.9961" stop-color="#101011"/></radialGradient></defs>
+<path fill-rule="evenodd" fill="url(#t)" d="M0.507 128.000 a127.493 127.493 0 1 0 254.987 0 a127.493 127.493 0 1 0 -254.987 0 Z M42.154 128.000 a85.846 85.846 0 1 0 171.692 0 a85.846 85.846 0 1 0 -171.692 0 Z"/>
+</svg>
