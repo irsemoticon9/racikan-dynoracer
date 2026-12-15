@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Rakit mobil, pasang part, atur tuning dan configuration, lalu lihat dyno dan rekomendasi setting dari data game DynoRacer.">
+<meta name="theme-color" content="#070708">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Racikan Dyno">
+<meta property="og:description" content="Rakit mobil 115 pilihan, pasang part, atur tuning, lihat dyno, dan minta rekomendasi setting.">
+<meta property="og:url" content="https://racikan-dynoracer.vercel.app/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Racikan Dyno">
+<meta name="twitter:description" content="Rakit mobil, pasang part, atur tuning, lihat dyno, dan minta rekomendasi setting.">
 <title>Racikan Dyno: Rakit Mobil, Tuning, Dyno</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23e01e26'/%3E%3Ctext x='3' y='12' font-size='10' fill='white' font-family='monospace'%3ED%3C/text%3E%3C/svg%3E">
 <!--
@@ -36,7 +45,7 @@
   .wrap{max-width:480px;margin:0 auto;padding:0 10px 110px;background:var(--bg);min-height:100vh;border-left:1px solid #26262a;border-right:1px solid #26262a}
   header.top{position:sticky;top:0;z-index:30;background:#0b0b0d;border-bottom:2px solid var(--red);padding:8px 0 0}
   .toprow{display:flex;align-items:center;gap:8px;padding:0 4px 8px}
-  .back{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:12px;padding:12px 10px;border-radius:2px;min-height:44px}
+  .back{background:linear-gradient(#c81a22,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:12px;padding:12px 10px;border-radius:2px;min-height:44px}
   .back:active{filter:brightness(1.25)}
   h1{font-family:"Press Start 2P",monospace;font-size:15px;margin:0;letter-spacing:1px;flex:1;text-align:center}
   .pill{background:#000;border:2px solid var(--green);color:var(--green);font-family:"Press Start 2P",monospace;font-size:11px;padding:8px 8px;border-radius:2px;white-space:nowrap}
@@ -71,7 +80,7 @@
   .opt[aria-checked="true"] .oprice{color:#b8ffc9}
   .opt:disabled{color:var(--dim)}
   .locknote{color:var(--amber);font-size:18px;padding:6px 10px;border-bottom:1px solid #26262a;background:#1d180c}
-  .cta{display:block;width:100%;background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:13px;padding:16px 10px;border-radius:2px;min-height:52px;margin-top:12px}
+  .cta{display:block;width:100%;background:linear-gradient(#c81a22,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:13px;padding:16px 10px;border-radius:2px;min-height:52px;margin-top:12px}
   .cta:active{filter:brightness(1.25)}
   .ctl{border:2px solid var(--line);background:var(--panel2);border-radius:2px;padding:11px 10px;margin:10px 0}
   .ctlhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
@@ -93,7 +102,7 @@
   .geargrid input[type="range"]{height:40px;margin:0}
   .seg{display:flex;gap:8px;margin-top:8px}
   .seg button{flex:1;background:#000;border:2px solid var(--line);color:var(--muted);font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 4px;min-height:48px;border-radius:2px}
-  .seg button[aria-pressed="true"]{background:linear-gradient(#e83840,#a8121a);border-color:#ff7a80;color:#fff}
+  .seg button[aria-pressed="true"]{background:linear-gradient(#c81a22,#a8121a);border-color:#ff7a80;color:#fff}
   .switchrow{display:flex;align-items:center;gap:10px;margin-top:8px}
   .switchrow .grow{flex:1}
   .crt{background:#031007;border:3px solid #000;outline:2px solid #2c3a2f;border-radius:6px;padding:12px 10px;position:relative;overflow:hidden}
@@ -109,7 +118,7 @@
   .buildlist b{color:var(--ink);font-weight:normal}
   .btnrow{display:flex;gap:8px;margin-top:12px}
   .btnrow button{flex:1;min-height:50px;border-radius:2px;font-family:"Press Start 2P",monospace;font-size:11px;padding:10px 6px}
-  .btn-share{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff}
+  .btn-share{background:linear-gradient(#c81a22,#a8121a);border:2px solid #ff7a80;color:#fff}
   .btn-ghost{background:#000;border:2px solid var(--line);color:var(--ink)}
   .btn-ghost[aria-pressed="true"]{border-color:var(--crt);color:var(--crt)}
   .stickybar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#0b0b0d;border-top:2px solid var(--red);padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
@@ -117,16 +126,33 @@
   .stickybar .nums{flex:1;font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.5}
   .stickybar .nums .hpc{color:#ff5a5a}
   .stickybar .nums .nmc{color:var(--crt)}
-  .stickybar a{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;text-decoration:none;font-family:"Press Start 2P",monospace;font-size:11px;padding:13px 12px;border-radius:2px;min-height:44px;display:inline-flex;align-items:center}
+  .stickybar a{background:linear-gradient(#c81a22,#a8121a);border:2px solid #ff7a80;color:#fff;text-decoration:none;font-family:"Press Start 2P",monospace;font-size:11px;padding:13px 12px;border-radius:2px;min-height:44px;display:inline-flex;align-items:center}
   .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:60;background:#000;border:2px solid var(--crt);color:var(--crt);font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 14px;border-radius:2px;display:none;max-width:92vw;text-align:center}
   .toast.show{display:block}
   footer{color:var(--dim);text-align:center;font-size:17px;padding:14px 8px 0}
   .gearboxchart{width:100%;height:auto;display:block;background:#000;border:1px solid var(--line);margin-top:8px}
   .note{font-size:18px;color:var(--amber)}
   @media (min-width:560px){ body{background:#17181a} }
+
+  /* Audit fixes (#3 skip link, #5 hover, #9 color-scheme, #10 touch, #17 tabular) */
+  :root{color-scheme:dark}
+  *{-webkit-tap-highlight-color:rgba(224,30,38,.18)}
+  body{touch-action:manipulation}
+  h1,h2{text-wrap:balance}
+  .cval,.peaks dd,.crt .big,.stickybar .nums,.deltabox{font-variant-numeric:tabular-nums}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--red);color:#fff;font-family:"Press Start 2P",monospace;font-size:12px;padding:14px;z-index:100}
+  .skip:focus{left:8px;top:8px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .back:hover,.cta:hover,.btn-share:hover,.stickybar a:hover{filter:brightness(1.18)}
+  .seg button:hover:not([aria-pressed="true"]){color:#fff;border-color:#6a6a72}
+  nav.steps a:hover{color:#fff;background:#1f1f22}
+  .opt:hover:not(:disabled){background:#222226}
+  .modes button:hover{color:#fff}
+  footer a{color:#e8e8e8}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Lewati ke konten</a>
 <div class="wrap">
   <header class="top">
     <div class="toprow">
@@ -143,7 +169,7 @@
     </nav>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <section id="mobil" aria-labelledby="h-mobil">
       <h2 id="h-mobil">1. Pilih <span class="accent">Mobil</span></h2>
       <p class="sub">115 mobil dengan spek, part, dan harga yang sama seperti di game.</p>
@@ -276,6 +302,7 @@
       <div class="crt">
         <div class="big"><span class="hp" id="crtHp">0 HP</span><span id="crtNm">0 NM</span></div>
         <canvas id="dynoChart" width="800" height="420" aria-label="Grafik torsi dan power dyno"></canvas>
+        <p class="sr-only" id="dynoSummary" aria-live="polite">Grafik dyno belum dihitung.</p>
       </div>
       <dl class="peaks">
         <div><dt>Peak power</dt><dd id="peakHp">-</dd></div>
@@ -295,8 +322,9 @@
       </div>
       <a class="cta" id="recoBtn" href="rekomendasi.html" style="text-decoration:none;text-align:center">REKOMENDASI SETTING</a>
     </section>
-    <footer>Build by <a href="https://www.threads.com/@irsemoticon_" target="_blank" rel="noopener" style="color:#e8e8e8">Irse Surya Bagaskara</a><br>Angka dihitung dari data mobil game dengan rumus dyno yang sama. Rentang referensi 1/4 mil memakai data resmi tiap mobil.</footer>
+
   </main>
+  <footer>Build by <a href="https://www.threads.com/@irsemoticon_" target="_blank" rel="noopener" style="color:#e8e8e8">Irse Surya Bagaskara</a><br>Angka dihitung dari data mobil game dengan rumus dyno yang sama. Rentang referensi 1/4 mil memakai data resmi tiap mobil.<br>Situs hobi non-komersial. Data spek dan sprite berasal dari game DynoRacer milik pemiliknya; silakan hubungi pemilik situs bila ada keberatan.</footer>
 </div>
 
 <div class="stickybar">
@@ -307,14 +335,14 @@
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="data.js"></script>
+<script src="data-index.js"></script>
 <script>
 (function(){
 "use strict";
 var HPW=745.7, R2R=Math.PI*2/60;
 function $(id){return document.getElementById(id);}
 function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
-function fmt(n){return Math.round(n).toLocaleString('en-US');}
+var NF=new Intl.NumberFormat();function fmt(n){return NF.format(Math.round(n));}
 function money(n){return '$'+fmt(n);}
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function getPath(o,p){return p.split('.').reduce(function(a,k){return a==null?a:a[k];},o);}
@@ -331,9 +359,9 @@ function hermite(pts,x){
 }
 function interp(pts,x){return hermite(pts,x);}
 
-var cars=window.RACE_CARS||[];
+var carIndex=window.RACE_CARS_INDEX||[];var carCache={};var currentCar=null;
 var state={
-  carId:cars.length?cars[0].id:null,
+  carId:carIndex.length?carIndex[0].id:null,
   selected:{}, // slot -> modId
   boostScale:1.0, boostGears:[], rollingOn:false, rollingBar:0.8,
   twoStep:false, launchRpm:3500, alsLine:false,
@@ -342,7 +370,8 @@ var state={
   tyreP:1.0, finalDrive:null, gearFactors:[], rideMm:0, damping:0.5,
   compare:false, installed:false
 };
-function car(){return cars.find(function(c){return c.id===state.carId;})||cars[0];}
+function car(){return currentCar;}
+function loadCar(id){if(carCache[id])return Promise.resolve(carCache[id]);return fetch('cars/'+id+'.json').then(function(r){if(!r.ok)throw new Error('car fetch '+r.status);return r.json();}).then(function(j){carCache[id]=j;return j;});}
 
 function applyMods(base, selectedIds){
   var s=clone(base);
@@ -505,7 +534,7 @@ function modLocked(m){
   return needs.some(function(n){return Object.values(state.selected).indexOf(n)<0;});
 }
 function renderSlots(){
-  var base=car();
+  var base=car();if(!base)return;
   var wrap=$('slots');wrap.innerHTML='';
   var bySlot={};
   (base.mods||[]).forEach(function(m){(bySlot[m.slot]=bySlot[m.slot]||[]).push(m);});
@@ -617,6 +646,7 @@ function renderBoostGearRows(){
 }
 
 function refresh(){
+  if(!currentCar)return;
   compCache=compute();
   var r=compCache;
   $('boostScaleVal').textContent=Number(state.boostScale).toFixed(2)+'x';
@@ -652,6 +682,7 @@ function refresh(){
   $('fuelLimit').textContent=r.fuelHp?fmt(r.fuelHp)+' hp':'-';
   var ref=r.spec.reference||{};
   $('refEt').textContent=ref.et_quarter_s?ref.et_quarter_s.join(' - ')+' dtk':'-';
+  var ds=$('dynoSummary');if(ds)ds.textContent='Peak power '+fmt(r.peakHp)+' hp pada '+fmt(r.peakHpRpm)+' rpm. Peak torque '+fmt(r.peakTq)+' Nm pada '+fmt(r.peakTqRpm)+' rpm.';
   var total=Number(car().price||0)+totalPartCost();
   $('budgetPill').textContent=money(total);
   $('totalCost').textContent='Total mobil + part: '+money(total)+' (part saja '+money(totalPartCost())+')';
@@ -690,18 +721,23 @@ function segPair(onId,offId,get,set){
 }
 function init(){
   var sel=$('carSelect');
-  cars.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);sel.appendChild(o);});
+  carIndex.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);sel.appendChild(o);});
   sel.addEventListener('change',function(){
     state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.installed=false;
-    var c=car();state.launchRpm=(c.launch&&c.launch.default_rpm)||3500;
-    renderCar();renderSlots();refresh();
+    sel.disabled=true;var cn=$('carName');if(cn)cn.textContent='Memuat data mobil...';
+    loadCar(state.carId).then(function(full){
+      currentCar=full;state.launchRpm=(full.launch&&full.launch.default_rpm)||3500;
+      var lrEl=$('launchRpm');if(lrEl){lrEl.value=state.launchRpm;syncRange(lrEl);}
+      renderCar();renderSlots();refresh();
+    }).catch(function(){if(cn)cn.textContent='Data mobil gagal dimuat. Periksa koneksi lalu coba lagi.';}).finally(function(){sel.disabled=false;});
   });
   // restore from hash
+  var restoredHash=false;
   try{
     if(location.hash.indexOf('#build=')===0){
       var payload=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(7).replace(/-/g,'+').replace(/_/g,'/')))));
-      if(payload&&payload.car&&cars.some(function(c){return c.id===payload.car;})){
-        state.carId=payload.car;sel.value=payload.car;
+      if(payload&&payload.car&&carIndex.some(function(c){return c.id===payload.car;})){
+        state.carId=payload.car;sel.value=payload.car;restoredHash=true;
         state.selected=payload.mods||{};state.boostScale=payload.boostScale||1;
         state.boostGears=payload.boostGears||[];state.rollingOn=!!payload.rollingOn;state.rollingBar=payload.rollingBar||0.8;
         state.twoStep=!!payload.twoStep;state.launchRpm=payload.launchRpm||3500;state.alsLine=!!payload.alsLine;
@@ -712,10 +748,14 @@ function init(){
         $('limiterHard').value=state.limiterHard;$('tyreP').value=state.tyreP;$('rideMm').value=state.rideMm;$('damping').value=state.damping;$('rollingBar').value=state.rollingBar;
       }
     }
-  }catch(e){/* hash tidak valid: mulai dari default */}
-  var c0=car();state.launchRpm=(c0.launch&&c0.launch.default_rpm)||3500;
-  if(state.finalDrive==null)state.finalDrive=c0.transmission.final_drive;
-  renderCar();renderSlots();
+  }catch(e){setTimeout(function(){toast('LINK RACIKAN TIDAK VALID. MULAI DARI STOCK');},400);}
+  var initialId=state.carId||(carIndex[0]&&carIndex[0].id);
+  loadCar(initialId).then(function(full){
+    currentCar=full;state.carId=full.id;sel.value=full.id;
+    if(!restoredHash){state.launchRpm=(full.launch&&full.launch.default_rpm)||3500;var lrEl0=$('launchRpm');if(lrEl0){lrEl0.value=state.launchRpm;syncRange(lrEl0);}}
+    if(state.finalDrive==null)state.finalDrive=full.transmission.final_drive;
+    renderCar();renderSlots();refresh();
+  }).catch(function(){var cn2=$('carName');if(cn2)cn2.textContent='Data mobil gagal dimuat. Periksa koneksi lalu muat ulang.';});
   // ranges
   [['boostScale',function(v){state.boostScale=parseFloat(v);syncRange(this);}],
    ['launchRpm',function(v){state.launchRpm=parseFloat(v);syncRange(this);}],
@@ -760,14 +800,35 @@ function init(){
   $('compareBtn').addEventListener('click',function(){
     state.compare=!state.compare;this.setAttribute('aria-pressed',state.compare?'true':'false');drawDyno(null);
   });
+  var resetBackup=null,resetArmed=false;
+  function snapshotState(){return JSON.parse(JSON.stringify({selected:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,bangsRhythm:state.bangsRhythm,bangsTime:state.bangsTime,bangsFlame:state.bangsFlame,shot:state.shot,tyreP:state.tyreP,finalDrive:state.finalDrive,gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,compare:state.compare}));}
+  function paintSegs(){
+    [['rollingOn','rollingOff',state.rollingOn],['twoStepOn','twoStepOff',state.twoStep],['alsLineOn','alsLineOff',state.alsLine],['cutIgn','cutFuel',state.cutIgn],['bangsMode','factoryMode',state.bangsMode],['shotOn','shotOff',state.shot]].forEach(function(p){
+      var on=$(p[0]),off=$(p[1]);if(on)on.setAttribute('aria-pressed',p[2]?'true':'false');if(off)off.setAttribute('aria-pressed',p[2]?'false':'true');
+    });
+    $('compareBtn').setAttribute('aria-pressed',state.compare?'true':'false');
+  }
+  function restoreSnapshot(snap){
+    Object.keys(snap).forEach(function(k){state[k]=snap[k];});
+    var vals={boostScale:state.boostScale,launchRpm:state.launchRpm,revAdd:state.revAdd,limiterHard:state.limiterHard,tyreP:state.tyreP,finalDrive:state.finalDrive,rideMm:state.rideMm,damping:state.damping,rollingBar:state.rollingBar,bangsRhythm:state.bangsRhythm,bangsTime:state.bangsTime,bangsFlame:state.bangsFlame};
+    Object.keys(vals).forEach(function(id){var el=$(id);if(el){el.value=vals[id];syncRange(el);}});
+    paintSegs();renderSlots();renderGearRows();renderBoostGearRows();refresh();
+  }
   $('resetBtn').addEventListener('click',function(){
+    var btn=this;
+    if(resetBackup){var b=resetBackup;resetBackup=null;btn.textContent='RESET';restoreSnapshot(b);toast('RACIKAN DIKEMBALIKAN');return;}
+    if(!resetArmed){resetArmed=true;btn.textContent='YAKIN RESET? KLIK LAGI';setTimeout(function(){resetArmed=false;if(!resetBackup)btn.textContent='RESET';},4000);return;}
+    resetArmed=false;resetBackup=snapshotState();
     state.selected={};state.boostScale=1;state.boostGears=[];state.rollingOn=false;state.twoStep=false;state.alsLine=false;
     state.revAdd=0;state.limiterHard=50;state.cutIgn=true;state.bangsMode=false;state.shot=false;
     state.tyreP=1;state.gearFactors=[];state.rideMm=0;state.damping=0.5;state.finalDrive=car().transmission.final_drive;state.compare=false;
-    $('compareBtn').setAttribute('aria-pressed','false');
-    ['boostScale','launchRpm','revAdd','limiterHard','tyreP','finalDrive','rideMm','damping','rollingBar'].forEach(function(id){var el=$(id);syncRange(el);});
     $('boostScale').value=1;$('revAdd').value=0;$('limiterHard').value=50;$('tyreP').value=1;$('rideMm').value=0;$('damping').value=0.5;
-    renderSlots();renderGearRows();renderBoostGearRows();refresh();toast('RACIKAN DIRESET KE STOCK');
+    paintSegs();
+    ['boostScale','launchRpm','revAdd','limiterHard','tyreP','finalDrive','rideMm','damping','rollingBar'].forEach(function(id){var el=$(id);if(el)syncRange(el);});
+    renderSlots();renderGearRows();renderBoostGearRows();refresh();
+    btn.textContent='URUNGKAN RESET';
+    setTimeout(function(){resetBackup=null;btn.textContent='RESET';},8000);
+    toast('RACIKAN DIRESET KE STOCK');
   });
   $('shareBtn').addEventListener('click',function(){
     var payload={car:state.carId,mods:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,
@@ -788,7 +849,7 @@ function init(){
     ids.forEach(function(id){var el=document.getElementById(id);if(el&&el.getBoundingClientRect().top<160)cur=id;});
     links.forEach(function(a){a.setAttribute('aria-current',a.dataset.step===cur?'true':'false');});
   }
-  document.addEventListener('scroll',onScroll,{passive:true});onScroll();
+  var ticking=false;document.addEventListener('scroll',function(){if(!ticking){ticking=true;requestAnimationFrame(function(){onScroll();ticking=false;});}},{passive:true});onScroll();
   refresh();
 }
 document.addEventListener('DOMContentLoaded',init);

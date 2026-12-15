@@ -1,0 +1,36 @@
+# Racikan Dyno
+
+Web planner untuk merakit mobil dari game DynoRacer: pilih dari 115 mobil, pasang part per slot, atur Tuning (ECU) dan Configuration (suspensi, ban, gearbox), lalu lihat hasil dyno (HP, torsi, grafik) dan rekomendasi setting untuk mode Drag 1/4 mil, Seimbang, atau Top Speed.
+
+Build by [Irse Surya Bagaskara](https://www.threads.com/@irsemoticon_)
+
+## Menjalankan lokal
+
+Situs ini statis murni (tanpa build step, tanpa backend). Pilihan mobil dimuat per mobil dari `cars/<id>.json`, indeks ringannya di `data-index.js`, sprite mobil ada di `assets/cars/<id>.svg`.
+
+```bash
+python -m http.server 8766 --directory .
+```
+
+Lalu buka http://127.0.0.1:8766/
+
+## Deploy
+
+```bash
+npx vercel deploy --prod
+```
+
+Nama folder proyek menentukan subdomain Vercel. Folder ini bernama `racikan-dynoracer`, sehingga URL production-nya https://racikan-dynoracer.vercel.app/.
+
+## Cara hitung
+
+Kurva torsi dan boost diinterpolasi Hermite seperti di game, lalu:
+
+- `torque_wot(rpm, boost) = torque_curve(rpm) * (1 + boost * efisiensi_turbo)`, dibatasi limit bensin dari injector (`injector_cc * cylinders * 0.9 / 5.62` hp), fuel_limit_nm, dan power_cap bila ada.
+- Part memakai efek `set`/`add`/`mul`, penggantian `boost_curve`, `torque_mult`, dan pergeseran rpm boost dari data mobil.
+- Estimasi 1/4 mil pada layar dyno memakai rentang referensi resmi tiap mobil, bukan simulasi drag penuh.
+- Rekomendasi setting memakai aturan dari kode game: titik manis tekanan ban 0,80x, pencocokan torsi roda gear 1 dengan batas grip untuk launch, silang torsi untuk final-drive, dan plafon bensin untuk boost scale.
+
+## Catatan data
+
+Situs ini adalah proyek hobi non-komersial. Data spek, nama mobil, dan sprite SVG berasal dari game DynoRacer milik pemilik haknya. Kode pada repo ini dilisensikan MIT (lihat LICENSE), sedangkan data mobil dan sprite tidak termasuk dalam lisensi tersebut. Silakan hubungi pemilik situs bila ada keberatan.

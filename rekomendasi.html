@@ -3,6 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Rakit mobil, pasang part, atur tuning dan configuration, lalu lihat dyno dan rekomendasi setting dari data game DynoRacer.">
+<meta name="theme-color" content="#070708">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Racikan Dyno">
+<meta property="og:description" content="Rakit mobil 115 pilihan, pasang part, atur tuning, lihat dyno, dan minta rekomendasi setting.">
+<meta property="og:url" content="https://racikan-dynoracer.vercel.app/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Racikan Dyno">
+<meta name="twitter:description" content="Rakit mobil, pasang part, atur tuning, lihat dyno, dan minta rekomendasi setting.">
 <title>Rekomendasi Setting: Racikan Dyno</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23e01e26'/%3E%3Ctext x='3' y='12' font-size='10' fill='white' font-family='monospace'%3ED%3C/text%3E%3C/svg%3E">
 <!--
@@ -26,7 +35,7 @@
   .wrap{max-width:480px;margin:0 auto;padding:0 10px 36px;background:var(--bg);min-height:100vh;border-left:1px solid #26262a;border-right:1px solid #26262a}
   header.top{position:sticky;top:0;z-index:30;background:#0b0b0d;border-bottom:2px solid var(--red);padding:8px 0}
   .toprow{display:flex;align-items:center;gap:8px}
-  .back{background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 10px;border-radius:2px;min-height:44px;text-decoration:none;display:inline-flex;align-items:center}
+  .back{background:linear-gradient(#c81a22,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:11px;padding:12px 10px;border-radius:2px;min-height:44px;text-decoration:none;display:inline-flex;align-items:center}
   .back:active{filter:brightness(1.25)}
   h1{font-family:"Press Start 2P",monospace;font-size:14px;margin:0;flex:1;text-align:center}
   .pill{background:#000;border:2px solid var(--green);color:var(--green);font-family:"Press Start 2P",monospace;font-size:11px;padding:8px;border-radius:2px;white-space:nowrap}
@@ -36,7 +45,7 @@
   .sub{color:var(--muted);margin:0 0 10px}
   .modes{display:flex;gap:8px}
   .modes button{flex:1;background:#000;border:2px solid var(--line);color:var(--muted);font-family:"Press Start 2P",monospace;font-size:10px;line-height:1.5;padding:12px 4px;min-height:56px;border-radius:2px}
-  .modes button[aria-checked="true"]{background:linear-gradient(#e83840,#a8121a);border-color:#ff7a80;color:#fff}
+  .modes button[aria-checked="true"]{background:linear-gradient(#c81a22,#a8121a);border-color:#ff7a80;color:#fff}
   .buildcard{display:flex;gap:12px;align-items:center;background:var(--panel2);border:2px solid var(--line);border-radius:2px;padding:10px}
   .buildcard img{width:150px;height:auto;aspect-ratio:4/1;object-fit:contain;image-rendering:pixelated}
   .buildcard .bname{font-family:"Press Start 2P",monospace;font-size:13px;line-height:1.5}
@@ -54,14 +63,31 @@
   .reason{color:var(--muted);margin:6px 0 0;font-size:19px}
   .delta{display:inline-block;margin-top:6px;background:#000;border:1px solid var(--crt);color:var(--crt);padding:3px 8px;font-size:18px;border-radius:2px}
   .grouptitle{font-family:"Press Start 2P",monospace;font-size:11px;color:var(--crt);margin:18px 0 4px}
-  .cta{display:block;width:100%;text-align:center;background:linear-gradient(#e83840,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:13px;padding:16px 10px;border-radius:2px;min-height:54px;text-decoration:none;margin-top:14px}
+  .cta{display:block;width:100%;text-align:center;background:linear-gradient(#c81a22,#a8121a);border:2px solid #ff7a80;color:#fff;font-family:"Press Start 2P",monospace;font-size:13px;padding:16px 10px;border-radius:2px;min-height:54px;text-decoration:none;margin-top:14px}
   .cta:active{filter:brightness(1.25)}
   .ghost{display:block;width:100%;text-align:center;background:#000;border:2px solid var(--line);color:var(--ink);font-family:"Press Start 2P",monospace;font-size:11px;padding:14px 10px;border-radius:2px;min-height:50px;text-decoration:none;margin-top:10px}
   .note{color:var(--amber);font-size:19px}
   footer{color:var(--dim);text-align:center;font-size:17px;padding:14px 8px 0}
+
+  /* Audit fixes (#3 skip link, #5 hover, #9 color-scheme, #10 touch, #17 tabular) */
+  :root{color-scheme:dark}
+  *{-webkit-tap-highlight-color:rgba(224,30,38,.18)}
+  body{touch-action:manipulation}
+  h1,h2{text-wrap:balance}
+  .cval,.peaks dd,.crt .big,.stickybar .nums,.deltabox{font-variant-numeric:tabular-nums}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--red);color:#fff;font-family:"Press Start 2P",monospace;font-size:12px;padding:14px;z-index:100}
+  .skip:focus{left:8px;top:8px}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .back:hover,.cta:hover,.btn-share:hover,.stickybar a:hover{filter:brightness(1.18)}
+  .seg button:hover:not([aria-pressed="true"]){color:#fff;border-color:#6a6a72}
+  nav.steps a:hover{color:#fff;background:#1f1f22}
+  .opt:hover:not(:disabled){background:#222226}
+  .modes button:hover{color:#fff}
+  footer a{color:#e8e8e8}
 </style>
 </head>
 <body>
+<a class="skip" href="#main">Lewati ke konten</a>
 <div class="wrap">
   <header class="top">
     <div class="toprow">
@@ -71,7 +97,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main" tabindex="-1">
     <section aria-labelledby="h-mode">
       <h2 id="h-mode">Mode <span class="accent">Optimasi</span></h2>
       <p class="sub">Pilih tujuan racikan. Semua kartu di bawah dihitung ulang untuk mode ini dari data mobilmu.</p>
@@ -97,18 +123,19 @@
       <a class="cta" id="applyBtn" href="index.html">PAKAI REKOMENDASI INI</a>
       <a class="ghost" id="backLink2" href="index.html">KEMBALI KE RACIKAN TANPA PAKAI</a>
     </section>
-    <footer>Build by <a href="https://www.threads.com/@irsemoticon_" target="_blank" rel="noopener" style="color:#e8e8e8">Irse Surya Bagaskara</a><br>Rekomendasi dihitung dari kurva dan batas di data game (bukan simulasi drag penuh).</footer>
+
   </main>
+  <footer>Build by <a href="https://www.threads.com/@irsemoticon_" target="_blank" rel="noopener" style="color:#e8e8e8">Irse Surya Bagaskara</a><br>Rekomendasi dihitung dari kurva dan batas di data game (bukan simulasi drag penuh).<br>Situs hobi non-komersial. Data spek dan sprite berasal dari game DynoRacer milik pemiliknya; silakan hubungi pemilik situs bila ada keberatan.</footer>
 </div>
 
-<script src="data.js"></script>
+<script src="data-index.js"></script>
 <script>
 (function(){
 "use strict";
 var HPW=745.7,R2R=Math.PI*2/60,GRAV=9.81;
 function $(id){return document.getElementById(id);}
 function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
-function fmt(n){return Math.round(n).toLocaleString('en-US');}
+var NF=new Intl.NumberFormat();function fmt(n){return NF.format(Math.round(n));}
 function clone(o){return JSON.parse(JSON.stringify(o));}
 function getPath(o,p){return p.split('.').reduce(function(a,k){return a==null?a:a[k];},o);}
 function setPath(o,p,v){var ks=p.split('.'),cur=o;for(var i=0;i<ks.length-1;i++){if(cur[ks[i]]==null||typeof cur[ks[i]]!=='object')cur[ks[i]]={};cur=cur[ks[i]];}cur[ks[ks.length-1]]=v;}
@@ -133,15 +160,16 @@ function decodeHash(){
 function encodeHash(p){
   return btoa(unescape(encodeURIComponent(JSON.stringify(p)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
-var cars=window.RACE_CARS||[];
+var carIndex=window.RACE_CARS_INDEX||[];
 var payload=decodeHash();
 var fromLink=!!payload;
+var hashInvalid=(location.hash.indexOf('#build=')===0&&!payload);
 if(!payload){
   payload={car:'mikawa_oikaze',mods:{downpipe:'front_pipe',intercooler:'fmic',turbo:'bigger_turbo'},
     boostScale:1,boostGears:[],rollingOn:false,rollingBar:0.8,twoStep:false,launchRpm:3500,alsLine:false,
     revAdd:0,limiterHard:50,cutIgn:true,bangsMode:false,finalDrive:null,gearFactors:[],tyreP:1,rideMm:0,damping:0.5};
 }
-var base=cars.find(function(c){return c.id===payload.car;})||cars[0];
+var base=null;
 function applyMods(baseCar,selected){
   var s=clone(baseCar),mults=[];
   (baseCar.mods||[]).forEach(function(m){
@@ -300,6 +328,7 @@ function recommend(){
 }
 
 function render(){
+  if(!base)return;
   var r=recommend();
   $('modePill').textContent=mode.toUpperCase()==='DRAG'?'DRAG':(mode.toUpperCase()==='SEIMBANG'?'SEIMBANG':'TOP SPD');
   document.querySelectorAll('.modes button').forEach(function(b){b.setAttribute('aria-checked',b.dataset.mode===mode?'true':'false');});
@@ -308,13 +337,13 @@ function render(){
   $('buildName').textContent=base.name;
   var parts=Object.values(payload.mods||{}).filter(Boolean);
   $('buildParts').textContent=parts.length?parts.join(', '):'Stock, belum ada part';
-  $('buildSource').textContent=fromLink?'Racikan dibaca dari link halaman racikan.':'Contoh racikan demo (Oikaze + bigger turbo). Buka dari tombol Rekomendasi di halaman racikan setelah pasang part.';
+  $('buildSource').textContent=hashInvalid?'Link racikan tidak valid, contoh racikan demo ditampilkan.':(fromLink?'Racikan dibaca dari link halaman racikan.':'Contoh racikan demo (Oikaze + bigger turbo). Buka dari tombol Rekomendasi di halaman racikan setelah pasang part.');
   $('deltaBox').innerHTML='<span class="now">SEKARANG '+fmt(r.cur.hp)+' HP · '+fmt(r.cur.tq)+' NM</span><br><span class="new">REKOMENDASI '+fmt(r.recoPeak.hp)+' HP · '+fmt(r.recoPeak.tq)+' NM</span> <span class="up">('+(r.recoPeak.hp>=r.cur.hp?'+':'')+fmt(r.recoPeak.hp-r.cur.hp)+' HP)</span>';
   var wrap=$('cards');wrap.innerHTML='';
   var lastGroup='';
   r.cards.forEach(function(c){
     if(c.group!==lastGroup){
-      var g=document.createElement('div');g.className='grouptitle';g.textContent=c.group;wrap.appendChild(g);lastGroup=c.group;
+      var g=document.createElement('h3');g.className='grouptitle';g.textContent=c.group;wrap.appendChild(g);lastGroup=c.group;
     }
     var div=document.createElement('div');div.className='card'+(c.locked?' locked':'');
     div.innerHTML='<div class="chead"><span class="cname"></span><span class="cval"></span></div><div class="cur"></div><p class="reason"></p>';
@@ -336,7 +365,8 @@ function render(){
 document.querySelectorAll('.modes button').forEach(function(b){
   b.addEventListener('click',function(){mode=b.dataset.mode;render();});
 });
-render();
+var startId=payload.car||(carIndex[0]&&carIndex[0].id);
+fetch('cars/'+startId+'.json').then(function(r){if(!r.ok)throw new Error('car fetch '+r.status);return r.json();}).then(function(full){base=full;render();}).catch(function(){var bn=document.getElementById('buildName');if(bn)bn.textContent='Data mobil gagal dimuat. Periksa koneksi lalu muat ulang.';});
 })();
 </script>
 </body>
