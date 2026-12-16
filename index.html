@@ -652,8 +652,11 @@ function renderCar(){
   $('carName').textContent=c.name;
   $('carTag').textContent=c.tagline||'';
   var en=c.engine||{},ch=c.chassis||{};
+  var REGION_NAMES={0:'Eropa',1:'Asia',2:'Amerika'};
+  var REGION_OF2={de:0,se:0,it:0,es:0,fr:0,gb:0,cz:0,at:0,nl:0,jp:1,kr:1,us:2,ca:2,mx:2,au:2};
   var chips=[
-    ['Harga','<b>'+money(c.price||0)+'</b>'],['Drive','<b>'+ch.drive+'</b>'],
+    ['Harga','<b>'+money(c.price||0)+'</b>'],['Kategori','<b>'+(REGION_NAMES[REGION_OF2[c.country]||0])+'</b>'],
+    ['Drive','<b>'+ch.drive+'</b>'],
     ['Mesin','<b>'+en.layout+' '+en.displacement_l+'L</b>'],['Induksi','<b>'+(en.induction||'-')+'</b>'],
     ['Massa','<b>'+fmt(ch.mass_kg||0)+' kg</b>'],['Gear','<b>'+((c.transmission||{}).gear_ratios||[]).length+'</b>']
   ];
@@ -1290,7 +1293,18 @@ function segPair(onId,offId,get,set){
 }
 function init(){
   var sel=$('carSelect');
-  carIndex.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);sel.appendChild(o);});
+  // Group the car list by the game's region() (CarSpec.REGION_OF): the select
+  // shows Europe / Asia / America optgroups in that order.
+  var REGION_OF={de:0,se:0,it:0,es:0,fr:0,gb:0,cz:0,at:0,nl:0,jp:1,kr:1,us:2,ca:2,mx:2,au:2};
+  var REGIONS=['Eropa','Asia','Amerika'];
+  var groups=[[],[],[]];
+  carIndex.forEach(function(c){groups[REGION_OF[c.country]||0].push(c);});
+  groups.forEach(function(list,gi){
+    if(!list.length)return;
+    var g=document.createElement('optgroup');g.label=REGIONS[gi];
+    list.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);g.appendChild(o);});
+    sel.appendChild(g);
+  });
   sel.addEventListener('change',function(){
     state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.fdExplicit=false;state.shelf=[];state.flashes=[];state.installed=false;
     sel.disabled=true;var cn=$('carName');if(cn)cn.textContent='Memuat data mobil...';
