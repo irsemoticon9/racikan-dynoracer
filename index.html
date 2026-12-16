@@ -204,6 +204,12 @@
       <button class="cta" id="tuningRecoBtn" type="button">REKOMENDASI TUNING</button>
       <p class="hint" id="tuningRecoNote" aria-live="polite">Sekali klik: hitung dari part yang terpasang memakai gerbang ECU stage, tune_limits, limit bensin, dan grip ban dari data game, lalu langsung terapkan ke semua slider di bawah.</p>
 
+      <div class="ctl" id="flashCtl">
+        <div class="ctlhead"><span class="cname">ECU FLASH</span><output class="cval" id="flashVal">-</output></div>
+        <div id="flashBtns"></div>
+        <p class="hint" id="flashHint">Di game flash dibeli terpisah per mobil (harga di tombol = harga game, planner ini gratis). ECU stage membuka flash launch/revs/bangs (stage ≥1) dan boost (stage ≥2); gearbox software membuka flash gearbox. Flash lain (antilag, rolling) dibeli sendiri.</p>
+      </div>
+
       <div class="ctl">
         <div class="ctlhead"><span class="cname">ECU MAP: BOOST SCALE</span><output class="cval" id="boostScaleVal">1.00x</output></div>
         <input type="range" id="boostScale" aria-label="Boost scale ECU">
@@ -320,6 +326,7 @@
         <div><dt>Peak torque</dt><dd id="peakTq">-</dd></div>
         <div><dt>Fuel limit</dt><dd id="fuelLimit">-</dd></div>
         <div><dt>Referensi 1/4 mil</dt><dd id="refEt">-</dd></div>
+        <div><dt>Estimasi 1/4 mil (sim)</dt><dd id="simEt">-</dd></div>
       </dl>
       <div id="buildSummaryWrap">
         <h3 style="font-family:'Press Start 2P',monospace;font-size:12px;margin:14px 0 0">RACIKAN</h3>
@@ -348,6 +355,7 @@
 
 <script src="data-index.js"></script>
 <script src="engine.js"></script>
+<script src="sim.js"></script>
 <script>
 (function(){
 "use strict";
@@ -380,9 +388,10 @@ var state={
   revAdd:0, limiterHard:50, cutIgn:true,
   bangsMode:false, bangsRhythm:30, bangsTime:1, bangsFlame:50, shot:false,
   tyreP:1.0, finalDrive:null, fdExplicit:false, gearFactors:[], rideMm:0, damping:0.5,
-  compare:false, installed:false, shelf:[]
+  compare:false, installed:false, shelf:[], flashes:[]
 };
 var RE=window.RaceEngine;
+var RS=window.RaceSim;
 function car(){return currentCar;}
 function loadCar(id){if(carCache[id])return Promise.resolve(carCache[id]);return fetch('cars/'+id+'.json').then(function(r){if(!r.ok)throw new Error('car fetch '+r.status);return r.json();}).then(function(j){carCache[id]=j;return j;});}
 
@@ -403,9 +412,10 @@ function compute(){
   var s=applied.spec;
   var en=s.engine||{}, tr=s.transmission||{}, ti=s.tires||{};
   var ownLimiter=(en.limiter_rpm||en.redline_rpm+200);
-  // Rev limiter add only exists with the revs flash (ECU stage>=1) in game;
-  // the torque curve is then truncated at the old limiter with falling points.
-  var revAddEff=(Number(en.ecu_stage||0)>=1)?(state.revAdd||0):0;
+  // Rev limiter add only exists with the revs flash in game (owned flash or
+  // granted by ECU stage>=1); the torque curve is then truncated at the old
+  // limiter with falling points.
+  var revAddEff=((Number(en.ecu_stage||0)>=1)||(state.flashes||[]).indexOf('revs')>=0)?(state.revAdd||0):0;
   var limiter=ownLimiter+revAddEff;
   var idle=en.idle_rpm||900;
   var tqPts=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
@@ -714,6 +724,12 @@ function renderBoostGearRows(){
 function refresh(){
   if(!currentCar)return;
   compCache=compute();
+  var gatesNow=currentGates(compCache);
+  if(normalizeGateState(gatesNow)){
+    compCache=compute();
+    gatesNow=currentGates(compCache);
+    renderBoostGearRows();
+  }
   var r=compCache;
   $('boostScaleVal').textContent=Number(state.boostScale).toFixed(2)+'x';
   $('fdVal').textContent=Number(r.finalDrive).toFixed(2)+' : 1';
@@ -749,6 +765,26 @@ function refresh(){
   $('fuelLimit').textContent=r.fuelHp?fmt(r.fuelHp)+' hp':'-';
   var ref=r.spec.reference||{};
   $('refEt').textContent=ref.et_quarter_s?ref.et_quarter_s.join(' - ')+' dtk':'-';
+  var simEl=$('simEt');
+  if(simEl&&RS){
+    try{
+      var gatesSim=currentGates(r);
+      var simTune={
+        boostScale:state.boostScale,
+        boostGears:gatesSim.canBoostGear?state.boostGears:[],
+        launchRpm:state.launchRpm,
+        twoStepEff:state.twoStep&&gatesSim.canLaunch,
+        revAddEff:gatesSim.canLimiter?state.revAdd:0,
+        tyreP:state.tyreP, finalDrive:r.finalDrive, gearFactors:state.gearFactors,
+        rideMm:state.rideMm, damping:state.damping,
+        adjustable:!!(r.spec.chassis&&r.spec.chassis.adjustable),
+        antilagBar:state.alsLine?gatesSim.antilagBar:0,
+        limiterHard:state.limiterHard/100, cutIgn:state.cutIgn
+      };
+      var simRes=RS.run(r.spec,simTune);
+      simEl.textContent=(simRes&&simRes.ok)?(simRes.et.toFixed(2)+' dtk @ '+fmt(simRes.trapKmh)+' km/h'+(simRes.zero100?' · 0-100 '+simRes.zero100.toFixed(1)+' dtk':'')):'-';
+    }catch(e){simEl.textContent='-';}
+  }
   var ds=$('dynoSummary');if(ds){
     var warnTxt='';
     if(r.shortOf&&r.shortOf.length){
@@ -780,16 +816,162 @@ function refresh(){
     ul.appendChild(li);
   });
   if(!r.selectedIds.length){var li=document.createElement('li');li.textContent='Belum ada part dipasang. Racikan masih stock.';ul.appendChild(li);}
+  renderFlashes();
+  applyGateDisables(gatesNow);
   drawDyno(null);
   renderBoostGearRowsState();
   var rb=$('recoBtn'); if(rb) rb.href='rekomendasi.html'+location.hash;
 }
 function renderBoostGearRowsState(){
-  var dis=!compCache||!compCache.hasTurbo;
+  var gates=compCache?currentGates(compCache):null;
+  var dis=!compCache||!compCache.hasTurbo||!gates.canBoostGear;
   document.querySelectorAll('#boostGearRows input').forEach(function(x){x.disabled=dis;});
-  $('boostScale').disabled=dis;$('rollingOn').disabled=dis;$('rollingOff').disabled=dis;$('rollingBar').disabled=dis||!state.rollingOn;
+  $('boostScale').disabled=!compCache||!compCache.hasTurbo;
 }
 function syncSlider(id,val){var el=$(id);if(el){el.value=val;syncRange(el);}}
+function paintSegPair(onId,offId,on){var a=$(onId),b=$(offId);if(a)a.setAttribute('aria-pressed',on?'true':'false');if(b)b.setAttribute('aria-pressed',on?'false':'true');}
+/* FlashCatalog: standalone purchasable flashes in game. Effective flashes in
+   this planner = owned toggles ∪ from_stage(ecu_stage, turbo, tcu fitted),
+   the game's own fallback mapping (FlashCatalog.from_stage). */
+var FLASH_DEFS=[
+  {id:'launch',label:'LAUNCH'},{id:'revs',label:'REVS'},{id:'boost',label:'BOOST'},
+  {id:'bangs',label:'BANGS'},{id:'gearbox',label:'GEARBOX'},
+  {id:'antilag1',label:'ANTILAG I'},{id:'antilag2',label:'ANTILAG II'},{id:'antilag3',label:'ANTILAG III'},
+  {id:'rolling',label:'ROLLING'}
+];
+var FLASH_BASE={launch:300,revs:150,boost:450,bangs:250,gearbox:350,antilag1:600,antilag2:1100,antilag3:1700};
+var ECON_LETTERS=[['E',150],['D',220],['C',300],['B',400],['A',550],['S',750],['X',1e9]];
+function econLetter(hp){for(var i=0;i<ECON_LETTERS.length;i++){if(hp<=ECON_LETTERS[i][1]+0.5)return ECON_LETTERS[i][0];}return 'X';}
+function flashTax(carPrice){
+  var raw=0.3*(Math.exp(carPrice/40000)-1)/(Math.exp(130000/40000)-1);
+  var t=Math.floor(raw/0.05+1e-6)*0.05;
+  return clamp(t,0,0.3);
+}
+function flashPriceFor(id){
+  var c=car();if(!c)return 0;
+  if(id==='rolling'){
+    var hp=RE.stockPeakHp(c);
+    var idx=ECON_LETTERS.map(function(x){return x[0];}).indexOf(econLetter(hp));
+    return 2500+2500*Math.max(idx,0);
+  }
+  return Math.round((FLASH_BASE[id]||0)*(1+flashTax(c.price||0))/10)*10;
+}
+function antilagLevel(owned){
+  var lvl=0;
+  ['antilag1','antilag2','antilag3'].forEach(function(id,i){if(lvl===i&&(owned||[]).indexOf(id)>=0)lvl=i+1;});
+  return lvl;
+}
+function stageGrantedFlashes(r){
+  var out=[];
+  if(!r||!r.spec)return out;
+  var stage=Number((r.en||{}).ecu_stage||0);
+  var hasTurbo=!!r.hasTurbo;
+  if(stage>=1)out.push('launch','revs','bangs');
+  if(stage>=2&&hasTurbo)out.push('boost');
+  var tcuFitted=(r.selectedIds||[]).some(function(id){
+    var m=RE.findMod((car()&&car().mods)||[],id);
+    return m&&m.slot==='tcu';
+  });
+  if(tcuFitted)out.push('gearbox');
+  return out;
+}
+function effectiveFlashes(r){
+  var out=(state.flashes||[]).slice();
+  stageGrantedFlashes(r).forEach(function(id){if(out.indexOf(id)<0)out.push(id);});
+  return out;
+}
+function effectiveAntilagBar(s,r){
+  if(!(s.turbo&&typeof s.turbo==='object'))return 0;
+  var bar=Number(s.turbo.antilag_bar||0);
+  var lvl=antilagLevel(state.flashes||[]);
+  if(lvl>0&&s.turbo.type!=='supercharger'&&s.launch&&s.launch.two_step){
+    var en=s.engine||{};
+    var lim=en.limiter_rpm||en.redline_rpm+200;
+    var bp=(s.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
+    var most=hermite(bp,lim)*0.85;
+    var own=Math.min(bar,most);
+    var nb=own+(most-own)*[0.5,0.75,1.0][lvl-1];
+    if(nb>bar)bar=nb;
+  }
+  return bar;
+}
+function currentGates(r){
+  r=r||compCache;
+  var empty={eff:[],canLaunch:false,canLimiter:false,canBoostGear:false,canRolling:false,canBangs:false,canLaunchBoost:false,antilagBar:0,level:0};
+  if(!r||!r.spec)return empty;
+  var s=r.spec,en=s.engine||{};
+  var eff=effectiveFlashes(r);
+  var supercharged=!!(r.hasTurbo&&s.turbo.type==='supercharger');
+  var hasExhaust=(r.selectedIds||[]).some(function(id){
+    var m=RE.findMod((car()&&car().mods)||[],id);
+    return m&&['exhaust','downpipe','manifold','stack'].indexOf(m.slot)>=0;
+  });
+  var bar=effectiveAntilagBar(s,r);
+  var twoStepSpec=!!(s.launch&&s.launch.two_step);
+  return {
+    eff:eff,
+    canLaunch:eff.indexOf('launch')>=0,
+    canLimiter:eff.indexOf('revs')>=0,
+    canBoostGear:!!(r.hasTurbo&&eff.indexOf('boost')>=0),
+    canRolling:!!(r.hasTurbo&&!supercharged&&eff.indexOf('rolling')>=0),
+    canBangs:!!(en.fuel!=='diesel'&&eff.indexOf('bangs')>=0&&hasExhaust),
+    canLaunchBoost:!!(twoStepSpec&&r.hasTurbo&&bar>0),
+    antilagBar:bar,
+    level:antilagLevel(state.flashes||[])
+  };
+}
+function renderFlashes(){
+  var wrap=$('flashBtns');
+  if(!wrap||!car())return;
+  var r=compCache;
+  var eff=effectiveFlashes(r);
+  var granted=stageGrantedFlashes(r);
+  var level=antilagLevel(state.flashes||[]);
+  wrap.innerHTML='';
+  FLASH_DEFS.forEach(function(f){
+    var b=document.createElement('button');b.type='button';b.className='opt';b.setAttribute('role','switch');
+    var isEff=eff.indexOf(f.id)>=0;
+    var isGranted=granted.indexOf(f.id)>=0;
+    var isOwned=(state.flashes||[]).indexOf(f.id)>=0;
+    b.setAttribute('aria-checked',isEff?'true':'false');
+    var lvlIdx=['antilag1','antilag2','antilag3'].indexOf(f.id);
+    var dis=isGranted||(lvlIdx>=0&&!isOwned&&lvlIdx!==level);
+    if(dis)b.disabled=true;
+    b.innerHTML='<span><span class="oname"></span></span><span class="oprice"></span>';
+    b.querySelector('.oname').textContent=f.label+(isGranted?' (ECU)':'');
+    b.querySelector('.oprice').textContent=(isOwned||isGranted)?'AKTIF':money(flashPriceFor(f.id));
+    b.addEventListener('click',function(){
+      if(dis)return;
+      var arr=state.flashes||[];
+      var ix=arr.indexOf(f.id);
+      if(ix>=0)arr.splice(ix,1);else arr.push(f.id);
+      state.flashes=arr;
+      renderFlashes();refresh();
+    });
+    wrap.appendChild(b);
+  });
+  var fv=$('flashVal');
+  if(fv)fv.textContent=eff.length+' AKTIF';
+}
+function normalizeGateState(gates){
+  var changed=false;
+  if(!gates.canLimiter&&state.revAdd!==0){state.revAdd=0;syncSlider('revAdd',0);changed=true;}
+  if(!gates.canLaunch&&state.twoStep){state.twoStep=false;paintSegPair('twoStepOn','twoStepOff',false);changed=true;}
+  if(!gates.canRolling&&state.rollingOn){state.rollingOn=false;paintSegPair('rollingOn','rollingOff',false);changed=true;}
+  if(!gates.canBangs&&state.bangsMode){state.bangsMode=false;paintSegPair('bangsMode','factoryMode',false);changed=true;}
+  if(!gates.canLaunchBoost&&state.alsLine){state.alsLine=false;paintSegPair('alsLineOn','alsLineOff',false);changed=true;}
+  if(!gates.canBoostGear&&(state.boostGears||[]).some(function(v){return v<100;})){state.boostGears=[];changed=true;}
+  return changed;
+}
+function applyGateDisables(gates){
+  function dis(id,v){var e=$(id);if(e)e.disabled=v;}
+  dis('twoStepOn',!gates.canLaunch);dis('twoStepOff',!gates.canLaunch);dis('launchRpm',!gates.canLaunch);
+  dis('alsLineOn',!gates.canLaunchBoost);dis('alsLineOff',!gates.canLaunchBoost);
+  dis('rollingOn',!gates.canRolling);dis('rollingOff',!gates.canRolling);dis('rollingBar',!gates.canRolling||!state.rollingOn);
+  dis('revAdd',!gates.canLimiter);dis('limiterHard',!gates.canLimiter);dis('cutIgn',!gates.canLimiter);dis('cutFuel',!gates.canLimiter);
+  dis('bangsMode',!gates.canBangs);dis('factoryMode',!gates.canBangs);
+  dis('bangsRhythm',!gates.canBangs);dis('bangsTime',!gates.canBangs);dis('bangsFlame',!gates.canBangs);
+}
 function evalContext(){
   var r=compCache||compute();
   var s=r.spec,en=s.engine||{},tr=s.transmission||{},ti=s.tires||{},ch=s.chassis||{};
@@ -840,6 +1022,7 @@ function tuningRecommendation(){
   var supercharged=g.hasTurbo&&s.turbo.type==='supercharger';
   var diesel=en.fuel==='diesel';
   var tl=s.tune_limits||car().tune_limits||{};
+  var gates=currentGates(r);
   var notes=[];
   // Boost scale: highest useful scale within tune_limits, smallest scale
   // reaching (maxPeak - 0.5hp) so a fuel-capped car is not turned up for nothing.
@@ -851,10 +1034,10 @@ function tuningRecommendation(){
     for(var sj=loI;sj<=hiI;sj++){if(hpByScale[sj]>=maxHp-0.5){boostScaleReco=sj/100;break;}}
     boostScaleReco=clamp(boostScaleReco,bsRange[0],bsRange[1]);
   }
-  // Rev limiter: only with the revs flash (stage>=1), 0..500 step 50, chosen
+  // Rev limiter: only with the revs flash, 0..500 step 50, chosen
   // on the game's baked falling curve.
   var revReco=0;
-  if(stage>=1){
+  if(gates.canLimiter){
     var maxHpR=-Infinity,hpByAdd={};
     for(var a=0;a<=500;a+=50){
       var ptsA=a>0?RE.bakeLimiterCurve(tq0,ownLimiter,a):tq0;
@@ -877,7 +1060,7 @@ function tuningRecommendation(){
   // Boost by gear: flash "boost" = stage>=2. Binary-search the share that
   // puts wheel force at the torque peak right at the grip limit.
   var shares=ratios.map(function(){return 100;});
-  var canBoostGear=g.hasTurbo&&stage>=2;
+  var canBoostGear=gates.canBoostGear;
   if(canBoostGear){
     shares=ratios.map(function(gRatio){
       function wheelF(share){return g.dynoShown(peakFinal.tqRpm,boostScaleReco*share,finalPts)*gRatio*fdEff*effTr/radius;}
@@ -888,15 +1071,15 @@ function tuningRecommendation(){
       return clamp(Math.round(hi2*100),40,100);
     });
   }
-  // Rolling anti-lag: turbo (not blower) + flash "rolling" (stage>=2); the
-  // usable bar is the built spec's antilag_bar (0 below stage 4).
-  var antilagBar=g.hasTurbo?Number(s.turbo.antilag_bar||0):0;
-  var canRolling=g.hasTurbo&&!supercharged&&stage>=2;
+  // Rolling anti-lag: turbo (not blower) + flash "rolling"; the usable bar
+  // is the effective antilag_bar (ECU stage>=4 base, raised by antilag flashes).
+  var antilagBar=gates.antilagBar;
+  var canRolling=gates.canRolling;
   var rollingOn=canRolling&&antilagBar>0;
   var rollingBarReco=clamp(Math.round(antilagBar*10)/10,0,1);
-  // Launch: flash "launch" = stage>=1. RPM in the built launch range whose
-  // gear-1 wheel torque best matches the grip target.
-  var canLaunch=stage>=1;
+  // Launch: needs the launch flash (stage>=1 grants it). RPM in the built
+  // launch range whose gear-1 wheel torque best matches the grip target.
+  var canLaunch=gates.canLaunch;
   var la=(s.launch&&typeof s.launch==='object')?s.launch:{};
   var lmin=la.min_rpm||(r.idle+500);
   var lmax=Math.min(la.max_rpm||en.redline_rpm||ownLimiter,ownLimiter-100);
@@ -913,13 +1096,9 @@ function tuningRecommendation(){
     }
     launchReco=bestRpm;
   }
-  var alsLine=canLaunch&&g.hasTurbo&&antilagBar>0;
-  // Bangs: flash "bangs" (stage>=1), petrol only, exhaust-family part fitted.
-  var hasExhaust=(r.selectedIds||[]).some(function(id){
-    var m=RE.findMod(car().mods||[],id);
-    return m&&['exhaust','downpipe','manifold','stack'].indexOf(m.slot)>=0;
-  });
-  var bangsOn=!diesel&&stage>=1&&hasExhaust;
+  var alsLine=gates.canLaunchBoost;
+  // Bangs: flash "bangs", petrol only, exhaust-family part fitted (in gates).
+  var bangsOn=gates.canBangs;
   // Apply to state + sliders.
   state.boostScale=boostScaleReco;
   state.boostGears=shares;
@@ -940,12 +1119,12 @@ function tuningRecommendation(){
   if(bangsOn){syncSlider('bangsRhythm',30);syncSlider('bangsTime',1);}
   // Reasons summary (from game data, not generic advice).
   notes.push(g.hasTurbo?('Boost scale '+boostScaleReco.toFixed(2)+'x'+(tl.boost_scale?' (rentang tune_limits '+bsRange[0]+'–'+bsRange[1]+'x)':'')+(r.fuelHp>0&&peakFinal.hp>=r.fuelHp-1?(', mentok limit bensin '+fmt(r.fuelHp)+' hp'):'')):'Boost scale 1.00x (tanpa turbo)');
-  notes.push(canBoostGear?('Boost by gear '+shares.join('/')+'% (batas grip '+fmt(gripF)+' N)'):'Boost by gear 100% (butuh turbo + ECU stage ≥2)');
-  notes.push(rollingOn?('Rolling anti-lag ON '+rollingBarReco.toFixed(1)+' bar'):'Rolling anti-lag OFF'+(supercharged?' (blower)':(!canRolling?' (butuh ECU stage ≥2)':' (antilag_bar 0, butuh ECU stage ≥4)')));
-  notes.push(canLaunch?('Launch 2-step '+fmt(launchReco)+' rpm (rentang launch mobil)'):'Launch OFF (pasang ECU stage ≥1)');
+  notes.push(canBoostGear?('Boost by gear '+shares.join('/')+'% (batas grip '+fmt(gripF)+' N)'):'Boost by gear 100% (butuh turbo + flash boost)');
+  notes.push(rollingOn?('Rolling anti-lag ON '+rollingBarReco.toFixed(1)+' bar'):'Rolling anti-lag OFF'+(supercharged?' (blower)':(!gates.eff.length||gates.eff.indexOf('rolling')<0?' (butuh flash rolling)':' (antilag_bar 0, butuh ECU stage ≥4 / flash antilag)')));
+  notes.push(canLaunch?('Launch 2-step '+fmt(launchReco)+' rpm (rentang launch mobil)'):'Launch OFF (butuh flash launch / ECU stage ≥1)');
   notes.push(alsLine?'Anti-lag line ON':'Anti-lag line OFF');
-  notes.push(stage>=1?('Rev limiter +'+revReco+' rpm (kurva jatuh game)'):'Rev limiter +0 (butuh ECU stage ≥1)');
-  notes.push(bangsOn?'Bangs ON':'Bangs FACTORY'+(diesel?' (diesel)':(stage<1?' (butuh ECU stage ≥1)':' (pasang exhaust/downpipe/manifold/stack dulu)')));
+  notes.push(gates.canLimiter?('Rev limiter +'+revReco+' rpm (kurva jatuh game)'):'Rev limiter +0 (butuh flash revs)');
+  notes.push(bangsOn?'Bangs ON':'Bangs FACTORY'+(diesel?' (diesel)':(gates.eff.indexOf('bangs')<0?' (butuh flash bangs)':' (pasang exhaust/downpipe/manifold/stack dulu)')));
   refresh();
   renderBoostGearRows();
   var noteEl=$('tuningRecoNote');
@@ -961,8 +1140,8 @@ function configurationRecommendation(){
   state.tyreP=0.8;
   syncSlider('tyreP',0.8);
   notes.push('Tekanan ban 0.80x (titik manis grip game)');
-  // Limiter/pts as currently tuned (rev add only counts with stage>=1).
-  var effRev=(g.stage>=1)?(state.revAdd||0):0;
+  // Limiter/pts as currently tuned (rev add only counts with the revs flash).
+  var effRev=currentGates(r).canLimiter?(state.revAdd||0):0;
   var limiterNow=g.ownLimiter+effRev;
   var ptsNow=effRev>0?RE.bakeLimiterCurve(g.tq0,g.ownLimiter,effRev):g.tq0;
   var ratios=tr.gear_ratios||[];
@@ -1026,7 +1205,7 @@ function init(){
   var sel=$('carSelect');
   carIndex.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);sel.appendChild(o);});
   sel.addEventListener('change',function(){
-    state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.fdExplicit=false;state.shelf=[];state.installed=false;
+    state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.fdExplicit=false;state.shelf=[];state.flashes=[];state.installed=false;
     sel.disabled=true;var cn=$('carName');if(cn)cn.textContent='Memuat data mobil...';
     loadCar(state.carId).then(function(full){
       currentCar=full;state.launchRpm=(full.launch&&full.launch.default_rpm)||3500;
@@ -1047,6 +1226,7 @@ function init(){
         state.revAdd=payload.revAdd||0;state.limiterHard=payload.limiterHard||50;state.cutIgn=payload.cutIgn!==false;
         state.bangsMode=!!payload.bangsMode;state.finalDrive=payload.finalDrive||null;state.fdExplicit=payload.finalDrive!=null;state.gearFactors=payload.gearFactors||[];
         state.tyreP=payload.tyreP||1;state.rideMm=payload.rideMm||0;state.damping=payload.damping==null?0.5:payload.damping;
+        state.flashes=Array.isArray(payload.flashes)?payload.flashes.filter(function(f){return FLASH_DEFS.some(function(d){return d.id===f;});}):[];
         $('boostScale').value=state.boostScale;$('launchRpm').value=state.launchRpm;$('revAdd').value=state.revAdd;
         $('limiterHard').value=state.limiterHard;$('tyreP').value=state.tyreP;$('rideMm').value=state.rideMm;$('damping').value=state.damping;$('rollingBar').value=state.rollingBar;
       }
@@ -1116,7 +1296,7 @@ function init(){
     state.compare=!state.compare;this.setAttribute('aria-pressed',state.compare?'true':'false');drawDyno(null);
   });
   var resetBackup=null,resetArmed=false;
-  function snapshotState(){return JSON.parse(JSON.stringify({selected:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,bangsRhythm:state.bangsRhythm,bangsTime:state.bangsTime,bangsFlame:state.bangsFlame,shot:state.shot,tyreP:state.tyreP,finalDrive:state.finalDrive,fdExplicit:state.fdExplicit,shelf:state.shelf||[],gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,compare:state.compare}));}
+  function snapshotState(){return JSON.parse(JSON.stringify({selected:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,bangsRhythm:state.bangsRhythm,bangsTime:state.bangsTime,bangsFlame:state.bangsFlame,shot:state.shot,tyreP:state.tyreP,finalDrive:state.finalDrive,fdExplicit:state.fdExplicit,shelf:state.shelf||[],flashes:state.flashes||[],gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,compare:state.compare}));}
   function paintSegs(){
     [['rollingOn','rollingOff',state.rollingOn],['twoStepOn','twoStepOff',state.twoStep],['alsLineOn','alsLineOff',state.alsLine],['cutIgn','cutFuel',state.cutIgn],['bangsMode','factoryMode',state.bangsMode],['shotOn','shotOff',state.shot]].forEach(function(p){
       var on=$(p[0]),off=$(p[1]);if(on)on.setAttribute('aria-pressed',p[2]?'true':'false');if(off)off.setAttribute('aria-pressed',p[2]?'false':'true');
@@ -1136,7 +1316,7 @@ function init(){
     resetArmed=false;resetBackup=snapshotState();
     state.selected={};state.boostScale=1;state.boostGears=[];state.rollingOn=false;state.twoStep=false;state.alsLine=false;
     state.revAdd=0;state.limiterHard=50;state.cutIgn=true;state.bangsMode=false;state.shot=false;
-    state.tyreP=1;state.gearFactors=[];state.rideMm=0;state.damping=0.5;state.finalDrive=car().transmission.final_drive;state.fdExplicit=false;state.shelf=[];state.compare=false;
+    state.tyreP=1;state.gearFactors=[];state.rideMm=0;state.damping=0.5;state.finalDrive=car().transmission.final_drive;state.fdExplicit=false;state.shelf=[];state.flashes=[];state.compare=false;
     $('boostScale').value=1;$('revAdd').value=0;$('limiterHard').value=50;$('tyreP').value=1;$('rideMm').value=0;$('damping').value=0.5;
     paintSegs();
     ['boostScale','launchRpm','revAdd','limiterHard','tyreP','finalDrive','rideMm','damping','rollingBar'].forEach(function(id){var el=$(id);if(el)syncRange(el);});
@@ -1149,7 +1329,7 @@ function init(){
     var payload={car:state.carId,mods:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,
       rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,
       revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,
-      finalDrive:state.fdExplicit?state.finalDrive:null,gearFactors:state.gearFactors,tyreP:state.tyreP,rideMm:state.rideMm,damping:state.damping};
+      finalDrive:state.fdExplicit?state.finalDrive:null,gearFactors:state.gearFactors,tyreP:state.tyreP,rideMm:state.rideMm,damping:state.damping,flashes:state.flashes||[]};
     var enc=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     var url=location.href.split('#')[0]+'#build='+enc;
     history.replaceState(null,'','#build='+enc);
