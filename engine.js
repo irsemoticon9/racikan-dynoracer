@@ -379,6 +379,18 @@ function ecuApply(stock, d, applied, catalog){
   en.short_of = shortOf;
   d.engine = en;
 }
+/* CarTune limiter bake: truncate the torque curve at the old limiter and
+   append the game's falling points (+250 ×0.93, +500 ×0.85, +750 ×0.76). */
+var LIMITER_FALL = [0.93, 0.85, 0.76];
+function bakeLimiterCurve(pts, ownLimiter, addRpm){
+  if (!pts || !pts.length || !(addRpm > 0)) return pts;
+  var at = hermite(pts, ownLimiter);
+  var out = [];
+  pts.forEach(function(p){ if (Number(p[0]) < ownLimiter - 1) out.push([Number(p[0]), Number(p[1])]); });
+  out.push([ownLimiter, at]);
+  for (var k = 0; k < LIMITER_FALL.length; k++) out.push([ownLimiter + 250 * (k + 1), at * LIMITER_FALL[k]]);
+  return out;
+}
 /* ---- CarMods.build ---- */
 function buildSpec(baseCar, selectedIds){
   var catalog = baseCar.mods || [];
@@ -650,6 +662,7 @@ return {
   lockReason: lockReason,
   wrongKit: wrongKit,
   applyEffects: applyEffects,
-  stockPeakHp: stockPeakHp
+  stockPeakHp: stockPeakHp,
+  bakeLimiterCurve: bakeLimiterCurve
 };
 });

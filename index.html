@@ -201,6 +201,8 @@
     <section id="tuning" aria-labelledby="h-tuning">
       <h2 id="h-tuning">3. <span class="accent">Tuning</span> ECU</h2>
       <p class="sub">Boost, anti-lag, launch, revs, dan bangs. Slider langsung mengubah hasil dyno di bawah.</p>
+      <button class="cta" id="tuningRecoBtn" type="button">REKOMENDASI TUNING</button>
+      <p class="hint" id="tuningRecoNote" aria-live="polite">Sekali klik: hitung dari part yang terpasang memakai gerbang ECU stage, tune_limits, limit bensin, dan grip ban dari data game, lalu langsung terapkan ke semua slider di bawah.</p>
 
       <div class="ctl">
         <div class="ctlhead"><span class="cname">ECU MAP: BOOST SCALE</span><output class="cval" id="boostScaleVal">1.00x</output></div>
@@ -275,6 +277,8 @@
     <section id="config" aria-labelledby="h-config">
       <h2 id="h-config">4. <span class="accent">Configuration</span></h2>
       <p class="sub">Ban, gearbox, dan suspensi. Pengaruhnya ke traksi dan kecepatan per gear, bukan ke HP puncak.</p>
+      <button class="cta" id="configRecoBtn" type="button">REKOMENDASI CONFIGURATION</button>
+      <p class="hint" id="configRecoNote" aria-live="polite">Sekali klik: tekanan ban titik manis game, rasio gear dikembalikan stock (shift-point bawaan game sudah optimal), final drive dari rentang tune_limits ke kecepatan trap 1/4 mil referensi, ride terendah yang diizinkan spek suspensi terpasang.</p>
 
       <div class="ctl">
         <div class="ctlhead"><span class="cname">TYRES: TEKANAN BAN</span><output class="cval green" id="tyreVal">1.00x</output></div>
@@ -295,7 +299,7 @@
       <div class="ctl" id="suspCtl">
         <div class="ctlhead"><span class="cname">SUSPENSION: RIDE HEIGHT</span><output class="cval" id="rideVal">0 MM</output></div>
         <input type="range" id="rideMm" aria-label="Ride height milimeter" min="-60" max="40" step="5" value="0">
-        <div class="rangescale"><span>-60 MM</span><span>+40 MM</span></div>
+        <div class="rangescale"><span id="rideMinLbl">-60 MM</span><span id="rideMaxLbl">+40 MM</span></div>
         <label for="damping">Damping</label>
         <input type="range" id="damping" aria-label="Damping suspensi" min="0" max="1" step="0.05" value="0.5">
         <div class="rangescale"><span>SOFT</span><span>HARD</span></div>
@@ -398,9 +402,14 @@ function compute(){
   var applied=applyMods(base,ids);
   var s=applied.spec;
   var en=s.engine||{}, tr=s.transmission||{}, ti=s.tires||{};
-  var limiter=(en.limiter_rpm||en.redline_rpm+200)+state.revAdd;
+  var ownLimiter=(en.limiter_rpm||en.redline_rpm+200);
+  // Rev limiter add only exists with the revs flash (ECU stage>=1) in game;
+  // the torque curve is then truncated at the old limiter with falling points.
+  var revAddEff=(Number(en.ecu_stage||0)>=1)?(state.revAdd||0):0;
+  var limiter=ownLimiter+revAddEff;
   var idle=en.idle_rpm||900;
   var tqPts=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
+  if(revAddEff>0)tqPts=RE.bakeLimiterCurve(tqPts,ownLimiter,revAddEff);
   var hasTurbo=!!s.turbo;
   var bPts=hasTurbo?(s.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];}):[[0,0],[1,0]];
   var boostEff=hasTurbo?(s.turbo.efficiency||0.8):0;
@@ -780,6 +789,227 @@ function renderBoostGearRowsState(){
   document.querySelectorAll('#boostGearRows input').forEach(function(x){x.disabled=dis;});
   $('boostScale').disabled=dis;$('rollingOn').disabled=dis;$('rollingOff').disabled=dis;$('rollingBar').disabled=dis||!state.rollingOn;
 }
+function syncSlider(id,val){var el=$(id);if(el){el.value=val;syncRange(el);}}
+function evalContext(){
+  var r=compCache||compute();
+  var s=r.spec,en=s.engine||{},tr=s.transmission||{},ti=s.tires||{},ch=s.chassis||{};
+  var hasTurbo=!!(s.turbo&&typeof s.turbo==='object');
+  var tq0=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
+  var bp=hasTurbo?(s.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];}):[];
+  var boostEff=hasTurbo?(s.turbo.efficiency==null?0.8:s.turbo.efficiency):0;
+  var fuelKw=0;
+  if(en.fuel_limit_hp)fuelKw=en.fuel_limit_hp*HPW/1000;
+  else if(en.injector_cc)fuelKw=en.injector_cc*(en.cylinders||4)*0.9/5.62*HPW/1000;
+  var fuelNm=en.fuel_limit_nm||0,capKw=(en.power_cap_hp||0)*HPW/1000;
+  var clutch=tr.clutch_max_torque_nm||0;
+  function dynoRaw(rpm,scale,pts){
+    var t=hermite(pts,rpm)*(1+Math.max(hermite(bp,rpm),0)*scale*boostEff);
+    if(fuelKw>0)t=Math.min(t,fuelKw*1000/Math.max(rpm*R2R,1));
+    if(fuelNm>0)t=Math.min(t,fuelNm);
+    if(capKw>0)t=Math.min(t,capKw*1000/Math.max(rpm*R2R,1));
+    return t;
+  }
+  function dynoShown(rpm,scale,pts){
+    var t=dynoRaw(rpm,scale,pts);
+    return (r.selfShifting&&clutch>0)?Math.min(t,clutch):t;
+  }
+  function peakAt(scale,lim,pts){
+    var bhp=-Infinity,bhpRpm=r.idle,btq=-Infinity,btqRpm=r.idle;
+    for(var rpm=r.idle;rpm<=lim;rpm+=50){
+      var t=dynoShown(rpm,scale,pts),kw=t*rpm*R2R/1000;
+      if(kw>bhp){bhp=kw;bhpRpm=rpm;}
+      if(t>btq){btq=t;btqRpm=rpm;}
+    }
+    return {hp:bhp*1000/HPW,hpRpm:bhpRpm,tq:btq,tqRpm:btqRpm};
+  }
+  return {r:r,s:s,en:en,tr:tr,ti:ti,ch:ch,hasTurbo:hasTurbo,tq0:tq0,bp:bp,boostEff:boostEff,
+    ownLimiter:(en.limiter_rpm||en.redline_rpm+200),stage:Number(en.ecu_stage||0),
+    dynoRaw:dynoRaw,dynoShown:dynoShown,peakAt:peakAt};
+}
+function staticLoad(g){
+  var w=(g.ch.mass_kg||1400)*9.81,wr=g.ch.weight_rear||0.5,drv=g.ch.drive||'RWD';
+  if(drv==='FWD')return w*(1-wr);
+  if(drv==='AWD')return w*0.93;
+  return w*wr;
+}
+function tuningRecommendation(){
+  if(!car())return;
+  compCache=compute();
+  var g=evalContext(),r=g.r,s=g.s,en=g.en,tr=g.tr,ti=g.ti;
+  var stage=g.stage,ownLimiter=g.ownLimiter,tq0=g.tq0;
+  var supercharged=g.hasTurbo&&s.turbo.type==='supercharger';
+  var diesel=en.fuel==='diesel';
+  var tl=s.tune_limits||car().tune_limits||{};
+  var notes=[];
+  // Boost scale: highest useful scale within tune_limits, smallest scale
+  // reaching (maxPeak - 0.5hp) so a fuel-capped car is not turned up for nothing.
+  var bsRange=tl.boost_scale||[0.6,1.3];
+  var boostScaleReco=1;
+  if(g.hasTurbo){
+    var loI=Math.round(bsRange[0]*100),hiI=Math.round(bsRange[1]*100),maxHp=-Infinity,hpByScale={};
+    for(var si=loI;si<=hiI;si++){var pk0=g.peakAt(si/100,ownLimiter,tq0);hpByScale[si]=pk0.hp;if(pk0.hp>maxHp)maxHp=pk0.hp;}
+    for(var sj=loI;sj<=hiI;sj++){if(hpByScale[sj]>=maxHp-0.5){boostScaleReco=sj/100;break;}}
+    boostScaleReco=clamp(boostScaleReco,bsRange[0],bsRange[1]);
+  }
+  // Rev limiter: only with the revs flash (stage>=1), 0..500 step 50, chosen
+  // on the game's baked falling curve.
+  var revReco=0;
+  if(stage>=1){
+    var maxHpR=-Infinity,hpByAdd={};
+    for(var a=0;a<=500;a+=50){
+      var ptsA=a>0?RE.bakeLimiterCurve(tq0,ownLimiter,a):tq0;
+      hpByAdd[a]=g.peakAt(boostScaleReco,ownLimiter+a,ptsA).hp;
+      if(hpByAdd[a]>maxHpR)maxHpR=hpByAdd[a];
+    }
+    for(var a2=0;a2<=500;a2+=50){if(hpByAdd[a2]>=maxHpR-0.5){revReco=a2;break;}}
+  }
+  var finalPts=revReco>0?RE.bakeLimiterCurve(tq0,ownLimiter,revReco):tq0;
+  var finalLimiter=ownLimiter+revReco;
+  var peakFinal=g.peakAt(boostScaleReco,finalLimiter,finalPts);
+  // Traction: game tyre_grip parabola around TYRE_SWEET 0.8 at current pressure.
+  var muBase=ti.mu_peak||1.16;
+  var gain=muBase<1.6?0.04:(muBase<2.2?0.05:0.06);
+  var u=(state.tyreP-0.8)/0.2;
+  var muEff=muBase*(1+gain*(1-u*u));
+  var load=staticLoad(g),gripF=muEff*load;
+  var fdEff=r.finalDrive,effTr=tr.efficiency||0.88,radius=ti.radius_m||0.32;
+  var ratios=tr.gear_ratios||[];
+  // Boost by gear: flash "boost" = stage>=2. Binary-search the share that
+  // puts wheel force at the torque peak right at the grip limit.
+  var shares=ratios.map(function(){return 100;});
+  var canBoostGear=g.hasTurbo&&stage>=2;
+  if(canBoostGear){
+    shares=ratios.map(function(gRatio){
+      function wheelF(share){return g.dynoShown(peakFinal.tqRpm,boostScaleReco*share,finalPts)*gRatio*fdEff*effTr/radius;}
+      if(wheelF(1)<=gripF)return 100;
+      if(wheelF(0.4)>=gripF)return 40;
+      var lo2=0.4,hi2=1;
+      for(var it=0;it<18;it++){var mid=(lo2+hi2)/2;if(wheelF(mid)>gripF)hi2=mid;else lo2=mid;}
+      return clamp(Math.round(hi2*100),40,100);
+    });
+  }
+  // Rolling anti-lag: turbo (not blower) + flash "rolling" (stage>=2); the
+  // usable bar is the built spec's antilag_bar (0 below stage 4).
+  var antilagBar=g.hasTurbo?Number(s.turbo.antilag_bar||0):0;
+  var canRolling=g.hasTurbo&&!supercharged&&stage>=2;
+  var rollingOn=canRolling&&antilagBar>0;
+  var rollingBarReco=clamp(Math.round(antilagBar*10)/10,0,1);
+  // Launch: flash "launch" = stage>=1. RPM in the built launch range whose
+  // gear-1 wheel torque best matches the grip target.
+  var canLaunch=stage>=1;
+  var la=(s.launch&&typeof s.launch==='object')?s.launch:{};
+  var lmin=la.min_rpm||(r.idle+500);
+  var lmax=Math.min(la.max_rpm||en.redline_rpm||ownLimiter,ownLimiter-100);
+  if(lmax<lmin)lmax=lmin;
+  var launchReco=clamp(state.launchRpm,lmin,lmax);
+  if(canLaunch){
+    var targetT=muEff*load*radius;
+    var share1=(shares[0]==null?100:shares[0])/100;
+    var bestDiff=Infinity,bestRpm=clamp(la.default_rpm||state.launchRpm,lmin,lmax);
+    for(var rpm=lmin;rpm<=lmax;rpm+=50){
+      var wt=g.dynoShown(rpm,boostScaleReco*share1,finalPts)*(ratios[0]||3)*fdEff*effTr;
+      var dd=Math.abs(wt-targetT);
+      if(dd<bestDiff){bestDiff=dd;bestRpm=rpm;}
+    }
+    launchReco=bestRpm;
+  }
+  var alsLine=canLaunch&&g.hasTurbo&&antilagBar>0;
+  // Bangs: flash "bangs" (stage>=1), petrol only, exhaust-family part fitted.
+  var hasExhaust=(r.selectedIds||[]).some(function(id){
+    var m=RE.findMod(car().mods||[],id);
+    return m&&['exhaust','downpipe','manifold','stack'].indexOf(m.slot)>=0;
+  });
+  var bangsOn=!diesel&&stage>=1&&hasExhaust;
+  // Apply to state + sliders.
+  state.boostScale=boostScaleReco;
+  state.boostGears=shares;
+  state.rollingOn=rollingOn;
+  state.rollingBar=rollingBarReco;
+  state.twoStep=canLaunch;
+  state.launchRpm=launchReco;
+  state.alsLine=alsLine;
+  state.revAdd=revReco;
+  state.bangsMode=bangsOn;
+  if(bangsOn){state.bangsRhythm=30;state.bangsTime=1;}
+  var bsEl=$('boostScale');if(bsEl){bsEl.min=bsRange[0];bsEl.max=bsRange[1];}
+  var lrEl=$('launchRpm');if(lrEl){lrEl.min=lmin;lrEl.max=lmax;}
+  syncSlider('boostScale',boostScaleReco);
+  syncSlider('launchRpm',launchReco);
+  syncSlider('revAdd',revReco);
+  syncSlider('rollingBar',rollingBarReco);
+  if(bangsOn){syncSlider('bangsRhythm',30);syncSlider('bangsTime',1);}
+  // Reasons summary (from game data, not generic advice).
+  notes.push(g.hasTurbo?('Boost scale '+boostScaleReco.toFixed(2)+'x'+(tl.boost_scale?' (rentang tune_limits '+bsRange[0]+'–'+bsRange[1]+'x)':'')+(r.fuelHp>0&&peakFinal.hp>=r.fuelHp-1?(', mentok limit bensin '+fmt(r.fuelHp)+' hp'):'')):'Boost scale 1.00x (tanpa turbo)');
+  notes.push(canBoostGear?('Boost by gear '+shares.join('/')+'% (batas grip '+fmt(gripF)+' N)'):'Boost by gear 100% (butuh turbo + ECU stage ≥2)');
+  notes.push(rollingOn?('Rolling anti-lag ON '+rollingBarReco.toFixed(1)+' bar'):'Rolling anti-lag OFF'+(supercharged?' (blower)':(!canRolling?' (butuh ECU stage ≥2)':' (antilag_bar 0, butuh ECU stage ≥4)')));
+  notes.push(canLaunch?('Launch 2-step '+fmt(launchReco)+' rpm (rentang launch mobil)'):'Launch OFF (pasang ECU stage ≥1)');
+  notes.push(alsLine?'Anti-lag line ON':'Anti-lag line OFF');
+  notes.push(stage>=1?('Rev limiter +'+revReco+' rpm (kurva jatuh game)'):'Rev limiter +0 (butuh ECU stage ≥1)');
+  notes.push(bangsOn?'Bangs ON':'Bangs FACTORY'+(diesel?' (diesel)':(stage<1?' (butuh ECU stage ≥1)':' (pasang exhaust/downpipe/manifold/stack dulu)')));
+  refresh();
+  renderBoostGearRows();
+  var noteEl=$('tuningRecoNote');
+  if(noteEl)noteEl.textContent='Terakhir direkomendasikan: '+notes.join(' · ');
+  toast('TUNING DIREKOMENDASIKAN DARI DATA GAME');
+}
+function configurationRecommendation(){
+  if(!car())return;
+  compCache=compute();
+  var g=evalContext(),r=g.r,s=g.s,tr=g.tr,ti=g.ti,ch=g.ch;
+  var notes=[];
+  // Tyres: game sweet spot TYRE_SWEET = 0.8 (grip parabola maximum).
+  state.tyreP=0.8;
+  syncSlider('tyreP',0.8);
+  notes.push('Tekanan ban 0.80x (titik manis grip game)');
+  // Limiter/pts as currently tuned (rev add only counts with stage>=1).
+  var effRev=(g.stage>=1)?(state.revAdd||0):0;
+  var limiterNow=g.ownLimiter+effRev;
+  var ptsNow=effRev>0?RE.bakeLimiterCurve(g.tq0,g.ownLimiter,effRev):g.tq0;
+  var ratios=tr.gear_ratios||[];
+  // Gear factors: reset to stock. The game's own shift points
+  // (CarSpec._base_shift_points) are already computed optimal for the stock
+  // ratios, so deviating without a full quarter-mile optimisation would
+  // only move wheel torque away from the game optimum.
+  state.gearFactors=[];
+  notes.push('Rasio gear dikembalikan stock (shift-point bawaan game sudah optimal untuk rasio ini)');
+  // Final drive: top gear reaching the limiter at the car's reference trap
+  // speed, clamped to the built spec's final-drive range.
+  var builtFd=tr.final_drive||3.7;
+  var tl=s.tune_limits||car().tune_limits||{};
+  var fdRange=tl.final_drive||[builtFd*0.85,builtFd*1.15];
+  var topIdx=ratios.length-1;
+  var effTop=topIdx>=0?ratios[topIdx]*(state.gearFactors[topIdx]==null?1:state.gearFactors[topIdx]):1;
+  var trapHi=(((s.reference||{}).trap_quarter_kmh)||[null,180])[1]||180;
+  var fdRaw=limiterNow*R2R*(ti.radius_m||0.32)/(Math.max(effTop,0.001)*Math.max(trapHi,120)/3.6);
+  var fdReco=clamp(fdRaw,fdRange[0],fdRange[1]);
+  fdReco=Math.round(fdReco*100)/100;
+  state.finalDrive=fdReco;state.fdExplicit=true;
+  var fdEl=$('finalDrive');
+  if(fdEl){fdEl.min=fdRange[0];fdEl.max=fdRange[1];fdEl.value=fdReco;syncRange(fdEl);}
+  if($('fdMin'))$('fdMin').textContent=Number(fdRange[0]).toFixed(2)+' : 1';
+  if($('fdMax'))$('fdMax').textContent=Number(fdRange[1]).toFixed(2)+' : 1';
+  notes.push('Final drive '+fdReco.toFixed(2)+' : 1 ('+(fdRaw>fdRange[1]?'terpendek dalam rentang tune_limits untuk trap '+fmt(trapHi)+' km/h':(fdRaw<fdRange[0]?'terpanjang dalam rentang tune_limits untuk trap '+fmt(trapHi)+' km/h':'gear terakhir mencapai limiter di trap '+fmt(trapHi)+' km/h'))+')');
+  // Suspension: only with adjustable setup fitted; lowest game ride bound.
+  var adjustable=!!(ch&&ch.adjustable===true);
+  if(adjustable){
+    var lowG=clamp(Math.min(Number(ch.ride_low_mm==null?-30:ch.ride_low_mm),-30),-150,-30);
+    var highG=clamp(Math.max(Number(ch.ride_high_mm==null?40:ch.ride_high_mm),40),40,100);
+    var rideEl=$('rideMm');if(rideEl){rideEl.min=lowG;rideEl.max=highG;}
+    if($('rideMinLbl'))$('rideMinLbl').textContent=lowG+' MM';
+    if($('rideMaxLbl'))$('rideMaxLbl').textContent='+'+highG+' MM';
+    var rideReco=clamp(Math.round(lowG/5)*5,lowG,highG);
+    state.rideMm=rideReco;state.damping=0.35;
+    syncSlider('rideMm',rideReco);syncSlider('damping',0.35);
+    notes.push('Ride '+rideReco+' mm + damping 0.35 (terendah dari spek suspensi terpasang)');
+  }else{
+    notes.push('Suspensi belum adjustable (pasang coilover/air) — ride & damping tidak diubah');
+  }
+  renderGearRows();
+  refresh();
+  var noteEl=$('configRecoNote');
+  if(noteEl)noteEl.textContent='Terakhir direkomendasikan: '+notes.join(' · ');
+  toast('CONFIGURATION DIREKOMENDASIKAN DARI DATA GAME');
+}
 
 function toast(msg){
   var t=$('toast');t.textContent=msg;t.classList.add('show');
@@ -861,6 +1091,13 @@ function init(){
     state.installed=true;refresh();
     document.getElementById('tuning').scrollIntoView({behavior:'smooth'});
     toast('PART TERPASANG. LANJUT TUNING');
+  });
+  $('tuningRecoBtn').addEventListener('click',function(){
+    tuningRecommendation();
+    paintSegs();
+  });
+  $('configRecoBtn').addEventListener('click',function(){
+    configurationRecommendation();
   });
   $('backTop').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
   $('revItBtn').addEventListener('click',function(){

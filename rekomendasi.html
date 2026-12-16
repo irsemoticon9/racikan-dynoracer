@@ -186,9 +186,12 @@ function applyMods(baseCar,selected){
   var built=RE.buildSpec(baseCar,pruned);
   return {spec:built.spec,applied:built.applied,ctx:built.ctx};
 }
-function makeEngine(spec){
+function makeEngine(spec,limiterAdd){
   var en=spec.engine||{},tr=spec.transmission||{};
   var tq=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
+  var ownLimiter=en.limiter_rpm||en.redline_rpm+200;
+  var effAdd=(Number(en.ecu_stage||0)>=1)?(limiterAdd||0):0;
+  if(effAdd>0)tq=RE.bakeLimiterCurve(tq,ownLimiter,effAdd);
   var hasT=!!spec.turbo;
   var bp=hasT?(spec.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];}):[[0,0],[1,0]];
   var eff=hasT?(spec.turbo.efficiency||0.8):0;
@@ -202,7 +205,7 @@ function makeEngine(spec){
     return t;
   }
   function dynoT(r,scale){return torqueWot(r,Math.max(hermite(bp,r),0)*(scale==null?1:scale));}
-  return {en:en,tr:tr,hasT:hasT,eff:eff,fuelKw:fuelKw,torqueAt:torqueAt,torqueWot:torqueWot,dynoT:dynoT,
+  return {en:en,tr:tr,hasT:hasT,eff:eff,fuelKw:fuelKw,torqueAt:torqueAt,torqueWot:torqueWot,dynoT:dynoT,limiter:ownLimiter+effAdd,
     boostAt:function(r){return Math.max(hermite(bp,r),0);}};
 }
 function peakHpNm(eng,scale,limiter,idle){
@@ -236,7 +239,8 @@ function recommend(){
   var bsRange=tl.boost_scale||[0.6,1.3];
   var fdRange=tl.final_drive||[tr.final_drive*0.85,tr.final_drive*1.15];
   var curScale=payload.boostScale==null?1:payload.boostScale;
-  var cur=peakHpNm(eng,curScale,(limiter0+(payload.revAdd||0)),idle);
+  var engCur=makeEngine(s,payload.revAdd||0);
+  var cur=peakHpNm(engCur,curScale,engCur.limiter,idle);
   var fuelHp=eng.fuelKw>0?eng.fuelKw*1000/HPW:0;
 
   // Boost scale
@@ -248,11 +252,14 @@ function recommend(){
   else {boostScaleReco=bsRange[1];boostReason='Masih ada ruang dari limit bensin, naikkan ke batas atas tune_limits ('+bsRange[1].toFixed(2)+'x).';}
   var recoPeak=peakHpNm(eng,boostScaleReco,limiter0,idle);
 
-  // Rev add: largest step keeping torque at new limiter above a mode threshold
+  // Rev add: largest step keeping torque at new limiter above a mode threshold.
+  // Evaluated on the game's baked falling curve; needs the revs flash (stage>=1).
   var tqPeak=recoPeak.tq,thr=mode==='drag'?0.88:(mode==='seimbang'?0.95:0.90);
   var revAddReco=0;
-  for(var a=500;a>=0;a-=50){if(eng.dynoT(limiter0+a,boostScaleReco)>=tqPeak*thr){revAddReco=a;break;}}
-  recoPeak=peakHpNm(eng,boostScaleReco,limiter0+revAddReco,idle);
+  if(Number(en.ecu_stage||0)>=1){
+    for(var a=500;a>=0;a-=50){if(makeEngine(s,a).dynoT(limiter0+a,boostScaleReco)>=tqPeak*thr){revAddReco=a;break;}}
+  }
+  recoPeak=peakHpNm(makeEngine(s,revAddReco),boostScaleReco,limiter0+revAddReco,idle);
 
   // Tyre pressure
   var tyrePReco=mode==='drag'?0.8:(mode==='seimbang'?0.9:1.05);
