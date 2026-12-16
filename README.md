@@ -1,6 +1,6 @@
-# Racikan Dyno
+# Racikan Dyno Racer
 
-Web planner untuk merakit mobil dari game DynoRacer: pilih dari 115 mobil, pasang part per slot, atur Tuning (ECU) dan Configuration (suspensi, ban, gearbox), lalu lihat hasil dyno (HP, torsi, grafik) dan rekomendasi setting untuk mode Drag 1/4 mil, Seimbang, atau Top Speed.
+Web planner untuk merakit mobil dari game DynoRacer: pilih dari 115 mobil, pasang part per slot (termasuk engine swap + katalog part mesin donornya), atur Tuning (ECU) dan Configuration (suspensi, ban, gearbox), lalu lihat hasil dyno (HP, torsi, grafik) dan rekomendasi setting untuk mode Drag 1/4 mil, Seimbang, atau Top Speed.
 
 Build by [Irse Surya Bagaskara](https://www.threads.com/@irsemoticon_)
 
@@ -27,7 +27,9 @@ Nama folder proyek menentukan subdomain Vercel. Folder ini bernama `racikan-dyno
 Kurva torsi dan boost diinterpolasi Hermite seperti di game, lalu:
 
 - `torque_wot(rpm, boost) = torque_curve(rpm) * (1 + boost * efisiensi_turbo)`, dibatasi limit bensin dari injector (`injector_cc * cylinders * 0.9 / 5.62` hp), fuel_limit_nm, dan power_cap bila ada.
-- Part memakai efek `set`/`add`/`mul`, penggantian `boost_curve`, `torque_mult`, dan pergeseran rpm boost dari data mobil.
+- Part memakai efek `set`/`add`/`mul`, penggantian `turbo`/`boost_curve`, `torque_mult`, `stretch`, `boost_add`, dan pergeseran rpm boost — diterapkan dalam urutan slot yang sama seperti game (`engine.js`, port dari `CarMods.build`), dengan pengecekan `fits_engine` terhadap mesin yang sedang terpasang, penjagaan limit bensin saat ganti injector, dan penjagaan torsi clutch saat ganti gearbox build.
+- ECU stage memakai logika game (`EcuStages.apply`): multiplier torsi per stage (petrol NA/boosted/diesel berbeda), tambahan boost untuk turbo pabrikan, kompensasi internals forged, dan shortfall turbo kit — turbo tanpa map/p pendukung yang cocok dibatasi boost-nya (mis. ke peak boost pabrik), spool telat 350 rpm tanpa exhaust/downpipe, efisiensi turun tanpa intercooler.
+- Pemasangan part mengikuti aturan game: hanya satu part per slot, konflik `excludes`/`excludes_slots` membuang part lain, part yang tidak cocok dengan mesin/turbo/gearbox saat ini ter-prune (dan bisa kembali otomatis lewat mekanisme "shelf" saat mesin/gearbox dikembalikan), syarat `requires`/`requires_any`/`requires_groups` menjadi alasan terkunci, dan map ECU yang salah pasangan dengan turbo ditolak dengan penjelasan. Part katalog generatif game (intake/exhaust/intercooler/cam/head/throttle/header/injector/internals `tc_*`, rem, rim, BOV, gearbox swap + build + konverter, konversi drive, air suspension, twin-scroll, ECU sintetis, swap katalog + part mesin donor) sudah di-bake ke `cars/<id>.json` dengan harga dari tabel harga game.
 - Estimasi 1/4 mil pada layar dyno memakai rentang referensi resmi tiap mobil, bukan simulasi drag penuh.
 - Rekomendasi setting memakai aturan dari kode game: titik manis tekanan ban 0,80x, pencocokan torsi roda gear 1 dengan batas grip untuk launch, silang torsi untuk final-drive, dan plafon bensin untuk boost scale.
 

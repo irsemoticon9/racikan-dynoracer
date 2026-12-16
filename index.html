@@ -343,6 +343,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="data-index.js"></script>
+<script src="engine.js"></script>
 <script>
 (function(){
 "use strict";
@@ -374,27 +375,21 @@ var state={
   twoStep:false, launchRpm:3500, alsLine:false,
   revAdd:0, limiterHard:50, cutIgn:true,
   bangsMode:false, bangsRhythm:30, bangsTime:1, bangsFlame:50, shot:false,
-  tyreP:1.0, finalDrive:null, gearFactors:[], rideMm:0, damping:0.5,
-  compare:false, installed:false
+  tyreP:1.0, finalDrive:null, fdExplicit:false, gearFactors:[], rideMm:0, damping:0.5,
+  compare:false, installed:false, shelf:[]
 };
+var RE=window.RaceEngine;
 function car(){return currentCar;}
 function loadCar(id){if(carCache[id])return Promise.resolve(carCache[id]);return fetch('cars/'+id+'.json').then(function(r){if(!r.ok)throw new Error('car fetch '+r.status);return r.json();}).then(function(j){carCache[id]=j;return j;});}
 
 function applyMods(base, selectedIds){
-  var s=clone(base);
-  var torqueMults=[];
-  var mods=base.mods||[];
-  mods.forEach(function(m){
-    if(selectedIds.indexOf(m.id)<0)return;
-    var e=m.effects||{};
-    if(e.set)Object.keys(e.set).forEach(function(k){setPath(s,k,e.set[k]);});
-    if(e.add)Object.keys(e.add).forEach(function(k){var cur=getPath(s,k)||0;setPath(s,k,cur+Number(e.add[k]));});
-    if(e.mul)Object.keys(e.mul).forEach(function(k){var cur=getPath(s,k)||0;setPath(s,k,cur*Number(e.mul[k]));});
-    if(e.boost_curve){ if(!s.turbo)s.turbo={}; s.turbo.boost_curve=clone(e.boost_curve); }
-    if(e.torque_mult)torqueMults.push(e.torque_mult);
-    if(e.boost_rpm_shift&&s.turbo&&s.turbo.boost_curve){s.turbo.boost_curve=s.turbo.boost_curve.map(function(p){return [p[0]+Number(e.boost_rpm_shift),p[1]];});}
-  });
-  return {spec:s,torqueMults:torqueMults};
+  // Full game build: SLOTS order, fits_engine at apply time, injector/hold
+  // keeping, then EcuStages.apply. torque_mult/stretch/boost effects are
+  // baked into the cloned spec curves inside engine.js.
+  return RE.buildSpec(base, selectedIds||[]);
+}
+function slotMapFromIds(ids){
+  return RE.slotMapFromIds(car().mods||[], ids||[]);
 }
 
 function compute(){
@@ -416,9 +411,7 @@ function compute(){
   var clutch=tr.clutch_max_torque_nm||0;
   var selfShifting=(tr.type==='automatic'||tr.type==='dct');
   function torqueAt(rpm){
-    var t=hermite(tqPts,rpm);
-    applied.torqueMults.forEach(function(c){t*=hermite(c,rpm);});
-    return t;
+    return hermite(tqPts,rpm);
   }
   function torqueWot(rpm,boost){
     var t=torqueAt(rpm)*(1+boost*boostEff);
@@ -442,11 +435,11 @@ function compute(){
   var pPow=peak(function(r){return shownTorque(r)*r*R2R/1000;});
   var pTq=peak(function(r){return shownTorque(r);});
   var gearRatios=(tr.gear_ratios||[]).map(function(g,i){var f=state.gearFactors[i];return g*(f==null?1:f);});
-  var finalD=state.finalDrive||tr.final_drive||3.7;
+  var finalD=state.fdExplicit?(state.finalDrive||tr.final_drive||3.7):(tr.final_drive||state.finalDrive||3.7);
   return {spec:s,en:en,tr:tr,ti:ti,torqueAt:torqueAt,torqueWot:torqueWot,dynoTorque:dynoTorque,shownTorque:shownTorque,
     peakHp:pPow.v*1000/HPW,peakHpRpm:pPow.rpm,peakTq:pTq.v,peakTqRpm:pTq.rpm,
     fuelHp:fuelKw>0?fuelKw*1000/HPW:0,limiter:limiter,idle:idle,hasTurbo:hasTurbo,selfShifting:selfShifting,
-    gearRatios:gearRatios,finalDrive:finalD,selectedIds:ids};
+    gearRatios:gearRatios,finalDrive:finalD,selectedIds:applied.applied,carId:base.id,ctx:applied.ctx,shortOf:en.short_of||[]};
 }
 
 function paintRange(el){
@@ -536,46 +529,77 @@ function totalPartCost(){
   });
   return sum;
 }
-function modLocked(m){
-  var needs=m.needs||[];
-  return needs.some(function(n){return Object.values(state.selected).indexOf(n)<0;});
+function selectedIdsList(){
+  return Object.keys(state.selected).map(function(k){return state.selected[k];}).filter(Boolean);
 }
 function renderSlots(){
   var base=car();if(!base)return;
   var wrap=$('slots');wrap.innerHTML='';
+  var catalog=base.mods||[];
+  var currentIds=selectedIdsList();
+  var builtNow=RE.buildSpec(base,currentIds);
+  var ctxNow=builtNow.ctx;
   var bySlot={};
-  (base.mods||[]).forEach(function(m){(bySlot[m.slot]=bySlot[m.slot]||[]).push(m);});
-  Object.keys(bySlot).sort().forEach(function(slot){
+  catalog.forEach(function(m){(bySlot[m.slot]=bySlot[m.slot]||[]).push(m);});
+  var slotOrder=RE.MOD_SLOTS.filter(function(s){return bySlot[s];});
+  Object.keys(bySlot).sort().forEach(function(s){if(slotOrder.indexOf(s)<0)slotOrder.push(s);});
+  slotOrder.forEach(function(slot){
+    var selId=state.selected[slot]||'';
+    // Parts for other engines stay hidden (as in the game shop), except the
+    // swap slot itself and whatever is currently fitted.
+    var visible=(bySlot[slot]||[]).filter(function(m){
+      return m.id===selId||slot==='swap'||RE.fitsEngine(m,ctxNow.engineCode);
+    });
+    if(!visible.length&&!selId)return;
     var div=document.createElement('div');div.className='slot';
     var h=document.createElement('h3');
-    var selId=state.selected[slot]||'';
-    var selMod=(base.mods||[]).find(function(x){return x.id===selId;});
+    var selMod=catalog.find(function(x){return x.id===selId;});
     h.innerHTML='<span>'+slot.toUpperCase().replace(/_/g,' ')+'</span><span class="slotprice">'+(selMod&&selMod.price?money(selMod.price):'')+'</span>';
     div.appendChild(h);
     function addOpt(id,name,desc,price,m){
       var b=document.createElement('button');b.type='button';b.className='opt';
       b.setAttribute('role','radio');b.setAttribute('aria-checked',id===selId?'true':'false');
-      var locked=m?modLocked(m):false;
-      if(locked)b.disabled=true;
+      var reason=m?RE.lockReason(base,currentIds,ctxNow,m):'';
+      // The fitted part itself is never shown locked.
+      if(m&&id===selId)reason='';
+      if(reason)b.disabled=true;
       b.innerHTML='<span><span class="oname"></span><br><span class="odesc"></span></span><span class="oprice"></span>';
       b.querySelector('.oname').textContent=name;
       b.querySelector('.odesc').textContent=desc||'';
       b.querySelector('.oprice').textContent=price?money(price):'$0';
-      if(locked){
+      if(reason){
         var n=document.createElement('div');n.className='locknote';
-        n.textContent='Terkunci. Butuh: '+(m.needs||[]).join(', ');
+        n.textContent='Terkunci. '+reason;
         div.appendChild(b);div.appendChild(n);
       }else{
         div.appendChild(b);
       }
       b.addEventListener('click',function(){
-        if(id)state.selected[slot]=id;else delete state.selected[slot];
+        if(reason)return;
+        var beforeIds=selectedIdsList();
+        var beforeGears=(compCache&&compCache.carId===state.carId)?compCache.gearRatios.length:null;
+        var afterIds;
+        if(id)afterIds=RE.withModIds(base,beforeIds,id);
+        else afterIds=RE.removeModIds(base,beforeIds,selId);
+        afterIds=RE.engineBackIds(base,beforeIds,afterIds,state.shelf||[]);
+        var shelfMap={};
+        (state.shelf||[]).forEach(function(x){shelfMap[x]=true;});
+        beforeIds.forEach(function(x){if(afterIds.indexOf(x)<0)shelfMap[x]=true;});
+        afterIds.forEach(function(x){delete shelfMap[x];});
+        if(!id&&selId)delete shelfMap[selId];
+        state.shelf=Object.keys(shelfMap);
+        state.selected=slotMapFromIds(afterIds);
         state.installed=false;
         renderSlots();refresh();
+        var nowGears=compCache?compCache.gearRatios.length:0;
+        if(beforeGears!==null&&nowGears!==beforeGears){
+          state.gearFactors=[];state.boostGears=[];
+          renderGearRows();renderBoostGearRows();refresh();
+        }
       });
     }
     addOpt('','Stock','Tanpa part slot ini',0,null);
-    bySlot[slot].forEach(function(m){addOpt(m.id,m.name,m.short||m.desc||'',m.price||0,m);});
+    visible.forEach(function(m){addOpt(m.id,m.name,m.short||m.desc||'',m.price||0,m);});
     wrap.appendChild(div);
   });
   $('partTotal').textContent='Total part: '+money(totalPartCost());
@@ -631,8 +655,14 @@ function renderCar(){
   $('tyreMin').textContent=(tyreBase*0.6).toFixed(2)+' BAR';$('tyreMax').textContent=(tyreBase*1.1).toFixed(2)+' BAR';
   renderGearRows();renderBoostGearRows();
 }
+function builtGearRatios(){
+  var c=car();
+  if(compCache&&compCache.carId===state.carId&&compCache.spec&&compCache.spec.transmission&&(compCache.spec.transmission.gear_ratios||[]).length)
+    return compCache.spec.transmission.gear_ratios;
+  return (c.transmission||{}).gear_ratios||[];
+}
 function renderGearRows(){
-  var c=car(),ratios=(c.transmission||{}).gear_ratios||[];
+  var ratios=builtGearRatios();
   var wrap=$('gearRows');wrap.innerHTML='';
   var head=document.createElement('div');head.className='gnum';head.textContent='GEAR';
   var sp=document.createElement('div');sp.textContent='POSISI SLIDER = RASIO';
@@ -652,7 +682,7 @@ function renderGearRows(){
   });
 }
 function renderBoostGearRows(){
-  var c=car(),n=((c.transmission||{}).gear_ratios||[]).length;
+  var n=builtGearRatios().length;
   var wrap=$('boostGearRows');wrap.innerHTML='';
   for(var i=0;i<n;i++){
     var div=document.createElement('div');
@@ -678,6 +708,7 @@ function refresh(){
   var r=compCache;
   $('boostScaleVal').textContent=Number(state.boostScale).toFixed(2)+'x';
   $('fdVal').textContent=Number(r.finalDrive).toFixed(2)+' : 1';
+  if(!state.fdExplicit){var fdElNow=$('finalDrive');if(fdElNow){fdElNow.value=r.finalDrive;syncRange(fdElNow);}}
   $('launchVal').textContent=(state.twoStep?fmt(state.launchRpm)+' RPM':'OFF');
   $('revVal').textContent='+'+state.revAdd;
   $('bangsVal').textContent=state.bangsMode?'BANGS':'FACTORY';
@@ -709,7 +740,22 @@ function refresh(){
   $('fuelLimit').textContent=r.fuelHp?fmt(r.fuelHp)+' hp':'-';
   var ref=r.spec.reference||{};
   $('refEt').textContent=ref.et_quarter_s?ref.et_quarter_s.join(' - ')+' dtk':'-';
-  var ds=$('dynoSummary');if(ds)ds.textContent='Peak power '+fmt(r.peakHp)+' hp pada '+fmt(r.peakHpRpm)+' rpm. Peak torque '+fmt(r.peakTq)+' Nm pada '+fmt(r.peakTqRpm)+' rpm.';
+  var ds=$('dynoSummary');if(ds){
+    var warnTxt='';
+    if(r.shortOf&&r.shortOf.length){
+      var warns=r.shortOf.map(function(s){
+        var nm=s.part?(RE.findMod(car().mods||[],s.part)||{}).name||s.part:s.part;
+        if(s.kind==='stage')return 'Turbo "'+nm+'" belum ada map yang cocok (butuh ECU stage '+s.stage+'), boost dibatasi'+(s.bar?' '+Number(s.bar).toFixed(2)+' bar':'')+'.';
+        if(s.kind==='internals')return '"'+nm+'" belum terpasang: boost dibatasi'+(s.bar?' '+Number(s.bar).toFixed(2)+' bar':'')+' sampai internals terpasang.';
+        if(s.kind==='exhaust')return '"'+nm+'" belum terpasang: spool telat 350 rpm dan torsi -3%.';
+        if(s.kind==='intercooler')return '"'+nm+'" belum terpasang: charge panas, efisiensi turbo -0.06.';
+        if(s.kind==='injectors')return '"'+nm+'" belum terpasang: belum ada limit bensin dari kit ini.';
+        return 'Part pendukung "'+nm+'" belum terpasang.';
+      });
+      warnTxt=' PERINGATAN: '+warns.join(' ');
+    }
+    ds.textContent='Peak power '+fmt(r.peakHp)+' hp pada '+fmt(r.peakHpRpm)+' rpm. Peak torque '+fmt(r.peakTq)+' Nm pada '+fmt(r.peakTqRpm)+' rpm.'+warnTxt;
+  }
   var total=Number(car().price||0)+totalPartCost();
   $('budgetPill').textContent=money(total);
   $('totalCost').textContent='Total mobil + part: '+money(total)+' (part saja '+money(totalPartCost())+')';
@@ -750,7 +796,7 @@ function init(){
   var sel=$('carSelect');
   carIndex.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=c.name+' - '+money(c.price||0);sel.appendChild(o);});
   sel.addEventListener('change',function(){
-    state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.installed=false;
+    state.carId=sel.value;state.selected={};state.gearFactors=[];state.boostGears=[];state.finalDrive=null;state.fdExplicit=false;state.shelf=[];state.installed=false;
     sel.disabled=true;var cn=$('carName');if(cn)cn.textContent='Memuat data mobil...';
     loadCar(state.carId).then(function(full){
       currentCar=full;state.launchRpm=(full.launch&&full.launch.default_rpm)||3500;
@@ -769,7 +815,7 @@ function init(){
         state.boostGears=payload.boostGears||[];state.rollingOn=!!payload.rollingOn;state.rollingBar=payload.rollingBar||0.8;
         state.twoStep=!!payload.twoStep;state.launchRpm=payload.launchRpm||3500;state.alsLine=!!payload.alsLine;
         state.revAdd=payload.revAdd||0;state.limiterHard=payload.limiterHard||50;state.cutIgn=payload.cutIgn!==false;
-        state.bangsMode=!!payload.bangsMode;state.finalDrive=payload.finalDrive||null;state.gearFactors=payload.gearFactors||[];
+        state.bangsMode=!!payload.bangsMode;state.finalDrive=payload.finalDrive||null;state.fdExplicit=payload.finalDrive!=null;state.gearFactors=payload.gearFactors||[];
         state.tyreP=payload.tyreP||1;state.rideMm=payload.rideMm||0;state.damping=payload.damping==null?0.5:payload.damping;
         $('boostScale').value=state.boostScale;$('launchRpm').value=state.launchRpm;$('revAdd').value=state.revAdd;
         $('limiterHard').value=state.limiterHard;$('tyreP').value=state.tyreP;$('rideMm').value=state.rideMm;$('damping').value=state.damping;$('rollingBar').value=state.rollingBar;
@@ -779,8 +825,13 @@ function init(){
   var initialId=state.carId||(carIndex[0]&&carIndex[0].id);
   loadCar(initialId).then(function(full){
     currentCar=full;state.carId=full.id;sel.value=full.id;
+    if(restoredHash){
+      // Re-prune shared builds under current engine/suits/conflict rules.
+      state.selected=slotMapFromIds(RE.pruneIds(full,selectedIdsList().filter(function(id){return !!full.mods&&RE.findMod(full.mods,id);})));
+      state.shelf=[];
+    }
     if(!restoredHash){state.launchRpm=(full.launch&&full.launch.default_rpm)||3500;var lrEl0=$('launchRpm');if(lrEl0){lrEl0.value=state.launchRpm;syncRange(lrEl0);}}
-    if(state.finalDrive==null)state.finalDrive=full.transmission.final_drive;
+    if(!state.fdExplicit)state.finalDrive=full.transmission.final_drive;
     renderCar();renderSlots();refresh();
   }).catch(function(){var cn2=$('carName');if(cn2)cn2.textContent='Data mobil gagal dimuat. Periksa koneksi lalu muat ulang.';});
   // ranges
@@ -789,7 +840,7 @@ function init(){
    ['revAdd',function(v){state.revAdd=parseInt(v,10);syncRange(this);}],
    ['limiterHard',function(v){state.limiterHard=parseInt(v,10);syncRange(this);}],
    ['tyreP',function(v){state.tyreP=parseFloat(v);syncRange(this);}],
-   ['finalDrive',function(v){state.finalDrive=parseFloat(v);syncRange(this);}],
+   ['finalDrive',function(v){state.finalDrive=parseFloat(v);state.fdExplicit=true;syncRange(this);}],
    ['rideMm',function(v){state.rideMm=parseInt(v,10);syncRange(this);}],
    ['damping',function(v){state.damping=parseFloat(v);syncRange(this);}],
    ['rollingBar',function(v){state.rollingBar=parseFloat(v);syncRange(this);}],
@@ -828,7 +879,7 @@ function init(){
     state.compare=!state.compare;this.setAttribute('aria-pressed',state.compare?'true':'false');drawDyno(null);
   });
   var resetBackup=null,resetArmed=false;
-  function snapshotState(){return JSON.parse(JSON.stringify({selected:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,bangsRhythm:state.bangsRhythm,bangsTime:state.bangsTime,bangsFlame:state.bangsFlame,shot:state.shot,tyreP:state.tyreP,finalDrive:state.finalDrive,gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,compare:state.compare}));}
+  function snapshotState(){return JSON.parse(JSON.stringify({selected:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,bangsRhythm:state.bangsRhythm,bangsTime:state.bangsTime,bangsFlame:state.bangsFlame,shot:state.shot,tyreP:state.tyreP,finalDrive:state.finalDrive,fdExplicit:state.fdExplicit,shelf:state.shelf||[],gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,compare:state.compare}));}
   function paintSegs(){
     [['rollingOn','rollingOff',state.rollingOn],['twoStepOn','twoStepOff',state.twoStep],['alsLineOn','alsLineOff',state.alsLine],['cutIgn','cutFuel',state.cutIgn],['bangsMode','factoryMode',state.bangsMode],['shotOn','shotOff',state.shot]].forEach(function(p){
       var on=$(p[0]),off=$(p[1]);if(on)on.setAttribute('aria-pressed',p[2]?'true':'false');if(off)off.setAttribute('aria-pressed',p[2]?'false':'true');
@@ -848,7 +899,7 @@ function init(){
     resetArmed=false;resetBackup=snapshotState();
     state.selected={};state.boostScale=1;state.boostGears=[];state.rollingOn=false;state.twoStep=false;state.alsLine=false;
     state.revAdd=0;state.limiterHard=50;state.cutIgn=true;state.bangsMode=false;state.shot=false;
-    state.tyreP=1;state.gearFactors=[];state.rideMm=0;state.damping=0.5;state.finalDrive=car().transmission.final_drive;state.compare=false;
+    state.tyreP=1;state.gearFactors=[];state.rideMm=0;state.damping=0.5;state.finalDrive=car().transmission.final_drive;state.fdExplicit=false;state.shelf=[];state.compare=false;
     $('boostScale').value=1;$('revAdd').value=0;$('limiterHard').value=50;$('tyreP').value=1;$('rideMm').value=0;$('damping').value=0.5;
     paintSegs();
     ['boostScale','launchRpm','revAdd','limiterHard','tyreP','finalDrive','rideMm','damping','rollingBar'].forEach(function(id){var el=$(id);if(el)syncRange(el);});
@@ -861,7 +912,7 @@ function init(){
     var payload={car:state.carId,mods:state.selected,boostScale:state.boostScale,boostGears:state.boostGears,
       rollingOn:state.rollingOn,rollingBar:state.rollingBar,twoStep:state.twoStep,launchRpm:state.launchRpm,alsLine:state.alsLine,
       revAdd:state.revAdd,limiterHard:state.limiterHard,cutIgn:state.cutIgn,bangsMode:state.bangsMode,
-      finalDrive:state.finalDrive,gearFactors:state.gearFactors,tyreP:state.tyreP,rideMm:state.rideMm,damping:state.damping};
+      finalDrive:state.fdExplicit?state.finalDrive:null,gearFactors:state.gearFactors,tyreP:state.tyreP,rideMm:state.rideMm,damping:state.damping};
     var enc=btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
     var url=location.href.split('#')[0]+'#build='+enc;
     history.replaceState(null,'','#build='+enc);

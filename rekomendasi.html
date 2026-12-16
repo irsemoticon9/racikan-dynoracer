@@ -137,6 +137,7 @@
 </div>
 
 <script src="data-index.js"></script>
+<script src="engine.js"></script>
 <script>
 (function(){
 "use strict";
@@ -173,34 +174,26 @@ var payload=decodeHash();
 var fromLink=!!payload;
 var hashInvalid=(location.hash.indexOf('#build=')===0&&!payload);
 if(!payload){
-  payload={car:'mikawa_oikaze',mods:{downpipe:'front_pipe',intercooler:'fmic',turbo:'bigger_turbo'},
+  payload={car:'mikawa_oikaze',mods:{downpipe:'front_pipe',intercooler:'fmic',turbo:'bigger_turbo',engine:'ecu_stage2',injectors:'injectors'},
     boostScale:1,boostGears:[],rollingOn:false,rollingBar:0.8,twoStep:false,launchRpm:3500,alsLine:false,
     revAdd:0,limiterHard:50,cutIgn:true,bangsMode:false,finalDrive:null,gearFactors:[],tyreP:1,rideMm:0,damping:0.5};
 }
 var base=null;
+var RE=window.RaceEngine;
 function applyMods(baseCar,selected){
-  var s=clone(baseCar),mults=[];
-  (baseCar.mods||[]).forEach(function(m){
-    var on=Object.keys(selected||{}).some(function(k){return selected[k]===m.id;});
-    if(!on)return;
-    var e=m.effects||{};
-    if(e.set)Object.keys(e.set).forEach(function(k){setPath(s,k,e.set[k]);});
-    if(e.add)Object.keys(e.add).forEach(function(k){setPath(s,k,(getPath(s,k)||0)+Number(e.add[k]));});
-    if(e.mul)Object.keys(e.mul).forEach(function(k){setPath(s,k,(getPath(s,k)||0)*Number(e.mul[k]));});
-    if(e.boost_curve){if(!s.turbo)s.turbo={};s.turbo.boost_curve=clone(e.boost_curve);}
-    if(e.torque_mult)mults.push(e.torque_mult);
-    if(e.boost_rpm_shift&&s.turbo&&s.turbo.boost_curve)s.turbo.boost_curve=s.turbo.boost_curve.map(function(p){return [p[0]+Number(e.boost_rpm_shift),p[1]];});
-  });
-  return {spec:s,mults:mults};
+  var ids=Object.keys(selected||{}).map(function(k){return selected[k];}).filter(function(id){return !!id;});
+  var pruned=RE.pruneIds(baseCar,ids);
+  var built=RE.buildSpec(baseCar,pruned);
+  return {spec:built.spec,applied:built.applied,ctx:built.ctx};
 }
-function makeEngine(spec,mults){
+function makeEngine(spec){
   var en=spec.engine||{},tr=spec.transmission||{};
   var tq=(en.torque_curve||[]).slice().sort(function(a,b){return a[0]-b[0];});
   var hasT=!!spec.turbo;
   var bp=hasT?(spec.turbo.boost_curve||[]).slice().sort(function(a,b){return a[0]-b[0];}):[[0,0],[1,0]];
   var eff=hasT?(spec.turbo.efficiency||0.8):0;
   var fuelKw=en.fuel_limit_hp?en.fuel_limit_hp*HPW/1000:(en.injector_cc?en.injector_cc*(en.cylinders||4)*0.9/5.62*HPW/1000:0);
-  function torqueAt(r){var t=hermite(tq,r);mults.forEach(function(c){t*=hermite(c,r);});return t;}
+  function torqueAt(r){return hermite(tq,r);}
   function torqueWot(r,b){
     var t=torqueAt(r)*(1+b*eff);
     if(fuelKw>0)t=Math.min(t,fuelKw*1000/Math.max(r*R2R,1));
@@ -235,7 +228,7 @@ function loadStatic(spec){
 var mode='drag';
 function recommend(){
   var applied=applyMods(base,payload.mods||{});
-  var s=applied.spec,eng=makeEngine(s,applied.mults);
+  var s=applied.spec,eng=makeEngine(s);
   var en=eng.en,tr=eng.tr,ti=s.tires||{};
   var limiter0=en.limiter_rpm||en.redline_rpm+200;
   var idle=en.idle_rpm||900;
@@ -332,7 +325,7 @@ function recommend(){
     {group:'CONFIGURATION',name:'GEARBOX: FINAL DRIVE',now:Number(payload.finalDrive||tr.final_drive).toFixed(2)+' : 1',reco:fdReco.toFixed(2)+' : 1',reason:mode==='drag'?('Dihitung agar gear terakhir mencapai limiter di sekitar kecepatan trap 1/4 mil ('+trapHi+' km/h).'):mode==='top'?'Final drive terpanjang dalam rentang tune_limits untuk kecepatan puncak.':'Pertahankan final drive stock agar seimbang untuk duel.',delta:'Rasio gear tetap stock'},
     {group:'CONFIGURATION',name:'SUSPENSION',now:(payload.rideMm||0)+' MM',reco:adjustable?((rideReco>0?'+':'')+rideReco+' MM, damping '+dampReco.toFixed(2)):'Tidak aktif',reason:adjustable?'Ride rendah menurunkan CG dan drag (Cd x'+(1+0.0004*rideReco).toFixed(4)+'). Damping mengatur kecepatan transfer beban.':'Pasang coilover/air suspension dulu. Tanpa itu ride height dan damping tidak berpengaruh di game.',locked:!adjustable}
   ];
-  return {cards:cards,patch:patch,cur:cur,recoPeak:recoPeak};
+  return {cards:cards,patch:patch,cur:cur,recoPeak:recoPeak,applied:applied.applied};
 }
 
 function positionBuildWheels(c){
@@ -362,7 +355,7 @@ function render(){
   $('buildImg').src=base.sprite;positionBuildWheels(base);
   $('buildImg').alt='Sprite samping '+base.name;
   $('buildName').textContent=base.name;
-  var parts=Object.values(payload.mods||{}).filter(Boolean);
+  var parts=(r.applied||[]).map(function(id){var m=RE.findMod(base.mods||[],id);return m?(m.name||id):id;});
   $('buildParts').textContent=parts.length?parts.join(', '):'Stock, belum ada part';
   $('buildSource').textContent=hashInvalid?'Link racikan tidak valid, contoh racikan demo ditampilkan.':(fromLink?'Racikan dibaca dari link halaman racikan.':'Contoh racikan demo (Oikaze + bigger turbo). Buka dari tombol Rekomendasi di halaman racikan setelah pasang part.');
   $('deltaBox').innerHTML='<span class="now">SEKARANG '+fmt(r.cur.hp)+' HP · '+fmt(r.cur.tq)+' NM</span><br><span class="new">REKOMENDASI '+fmt(r.recoPeak.hp)+' HP · '+fmt(r.recoPeak.tq)+' NM</span> <span class="up">('+(r.recoPeak.hp>=r.cur.hp?'+':'')+fmt(r.recoPeak.hp-r.cur.hp)+' HP)</span>';
