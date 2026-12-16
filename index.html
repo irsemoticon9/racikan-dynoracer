@@ -1099,6 +1099,46 @@ function tuningRecommendation(){
   var alsLine=gates.canLaunchBoost;
   // Bangs: flash "bangs", petrol only, exhaust-family part fitted (in gates).
   var bangsOn=gates.canBangs;
+  // Sim optimisation: coordinate descent on quarter-mile ET starting from
+  // the analytic values above (gated dims only; analytic kept on ties).
+  var simBestET=null;
+  if(RS&&RS.optimize){
+    try{
+      var baseTune={boostScale:boostScaleReco,boostGears:shares.slice(),launchRpm:launchReco,twoStepEff:canLaunch,revAddEff:revReco,tyreP:state.tyreP,finalDrive:r.finalDrive,gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,adjustable:!!(s.chassis&&s.chassis.adjustable),antilagBar:alsLine?antilagBar:0,limiterHard:state.limiterHard/100,cutIgn:state.cutIgn};
+      var dims=[];
+      if(g.hasTurbo){
+        var bsVals=[];
+        [boostScaleReco,bsRange[0],bsRange[1],1,boostScaleReco-0.2,boostScaleReco-0.1,boostScaleReco-0.05,boostScaleReco+0.05,boostScaleReco+0.1,boostScaleReco+0.2].forEach(function(v){
+          var vv=Math.round(clamp(v,bsRange[0],bsRange[1])*100)/100;
+          if(bsVals.indexOf(vv)<0)bsVals.push(vv);
+        });
+        dims.push({values:bsVals,get:function(t){return t.boostScale;},set:function(t,v){t.boostScale=v;}});
+      }
+      if(gates.canLimiter)dims.push({values:[0,50,100,150,200,250,300,350,400,450,500],get:function(t){return t.revAddEff;},set:function(t,v){t.revAddEff=v;}});
+      if(canBoostGear){
+        dims.push({values:[40,50,60,70,80,90,100],get:function(t){return t.boostGears[0];},set:function(t,v){t.boostGears=t.boostGears.slice();t.boostGears[0]=v;}});
+        if(shares.length>1)dims.push({values:[40,50,60,70,80,90,100],get:function(t){return t.boostGears[1];},set:function(t,v){t.boostGears=t.boostGears.slice();t.boostGears[1]=v;}});
+      }
+      if(canLaunch){
+        var lVals=[];
+        [launchReco,lmin,lmax,launchReco-500,launchReco-250,launchReco+250,launchReco+500,launchReco+1000].forEach(function(v){
+          var vv=clamp(Math.round(v/50)*50,lmin,lmax);
+          if(lVals.indexOf(vv)<0)lVals.push(vv);
+        });
+        dims.push({values:lVals,get:function(t){return t.launchRpm;},set:function(t,v){t.launchRpm=v;}});
+      }
+      if(gates.canLaunchBoost)dims.push({values:[0,antilagBar],get:function(t){return t.antilagBar;},set:function(t,v){t.antilagBar=v;}});
+      var optRes=RS.optimize(r.spec,baseTune,dims,{passes:2});
+      if(optRes&&isFinite(optRes.et)){
+        simBestET=optRes.et;
+        boostScaleReco=optRes.tune.boostScale;
+        revReco=optRes.tune.revAddEff||0;
+        if(canBoostGear&&optRes.tune.boostGears)shares=optRes.tune.boostGears.slice();
+        launchReco=optRes.tune.launchRpm;
+        if(gates.canLaunchBoost)alsLine=optRes.tune.antilagBar>0;
+      }
+    }catch(e){}
+  }
   // Apply to state + sliders.
   state.boostScale=boostScaleReco;
   state.boostGears=shares;
@@ -1125,6 +1165,7 @@ function tuningRecommendation(){
   notes.push(alsLine?'Anti-lag line ON':'Anti-lag line OFF');
   notes.push(gates.canLimiter?('Rev limiter +'+revReco+' rpm (kurva jatuh game)'):'Rev limiter +0 (butuh flash revs)');
   notes.push(bangsOn?'Bangs ON':'Bangs FACTORY'+(diesel?' (diesel)':(gates.eff.indexOf('bangs')<0?' (butuh flash bangs)':' (pasang exhaust/downpipe/manifold/stack dulu)')));
+  if(simBestET!=null)notes.push('Dioptimalkan sim ET '+simBestET.toFixed(2)+' dtk');
   refresh();
   renderBoostGearRows();
   var noteEl=$('tuningRecoNote');
@@ -1182,6 +1223,52 @@ function configurationRecommendation(){
     notes.push('Ride '+rideReco+' mm + damping 0.35 (terendah dari spek suspensi terpasang)');
   }else{
     notes.push('Suspensi belum adjustable (pasang coilover/air) — ride & damping tidak diubah');
+  }
+  // Sim optimisation: coordinate descent on ET over tyre/final-drive (and
+  // ride/damping when adjustable), starting from the analytic values above.
+  if(RS&&RS.optimize){
+    try{
+      var cfgGates=currentGates(r);
+      var cfgBase={boostScale:state.boostScale,boostGears:cfgGates.canBoostGear?state.boostGears:[],launchRpm:state.launchRpm,twoStepEff:state.twoStep&&cfgGates.canLaunch,revAddEff:cfgGates.canLimiter?state.revAdd:0,tyreP:state.tyreP,finalDrive:state.finalDrive,gearFactors:state.gearFactors,rideMm:state.rideMm,damping:state.damping,adjustable:adjustable,antilagBar:state.alsLine?cfgGates.antilagBar:0,limiterHard:state.limiterHard/100,cutIgn:state.cutIgn};
+      var cfgDims=[
+        {values:[0.6,0.7,0.8,0.9,1.0,1.1],get:function(t){return t.tyreP;},set:function(t,v){t.tyreP=v;}}
+      ];
+      var fdVals=[];
+      [fdReco,fdRange[0],fdRange[1],fdReco*0.9,fdReco*0.95,fdReco*1.05,fdReco*1.1].forEach(function(v){
+        var vv=Math.round(clamp(v,fdRange[0],fdRange[1])*100)/100;
+        if(fdVals.indexOf(vv)<0)fdVals.push(vv);
+      });
+      cfgDims.push({values:fdVals,get:function(t){return t.finalDrive;},set:function(t,v){t.finalDrive=v;}});
+      if(adjustable){
+        var rideVals=[];
+        [state.rideMm,0,highG,lowG+30].forEach(function(v){
+          var vv=clamp(Math.round(v/5)*5,lowG,highG);
+          if(rideVals.indexOf(vv)<0)rideVals.push(vv);
+        });
+        cfgDims.push({values:rideVals,get:function(t){return t.rideMm;},set:function(t,v){t.rideMm=v;}});
+        cfgDims.push({values:[0,0.2,0.35,0.5,0.75,1],get:function(t){return t.damping;},set:function(t,v){t.damping=v;}});
+      }
+      var cfgRes=RS.optimize(r.spec,cfgBase,cfgDims,{passes:2});
+      if(cfgRes&&isFinite(cfgRes.et)){
+        state.tyreP=cfgRes.tune.tyreP;syncSlider('tyreP',state.tyreP);
+        fdReco=cfgRes.tune.finalDrive;state.finalDrive=fdReco;state.fdExplicit=true;
+        var fdEl2=$('finalDrive');if(fdEl2){fdEl2.value=fdReco;syncRange(fdEl2);}
+        notes[0]='Tekanan ban '+state.tyreP.toFixed(2)+'x'+(Math.abs(state.tyreP-0.8)<1e-9?' (titik manis grip game)':' (dioptimalkan sim ET)');
+        for(var ni=0;ni<notes.length;ni++){
+          if(notes[ni].indexOf('Final drive ')===0)
+            notes[ni]='Final drive '+fdReco.toFixed(2)+' : 1 ('+(fdRaw>fdRange[1]?'terpendek dalam rentang tune_limits untuk trap '+fmt(trapHi)+' km/h':(fdRaw<fdRange[0]?'terpanjang dalam rentang tune_limits untuk trap '+fmt(trapHi)+' km/h':'gear terakhir mencapai limiter di trap '+fmt(trapHi)+' km/h'))+')';
+        }
+        if(adjustable){
+          state.rideMm=cfgRes.tune.rideMm;state.damping=cfgRes.tune.damping;
+          syncSlider('rideMm',state.rideMm);syncSlider('damping',state.damping);
+          for(var ni2=0;ni2<notes.length;ni2++){
+            if(notes[ni2].indexOf('Ride ')===0)
+              notes[ni2]='Ride '+state.rideMm+' mm + damping '+state.damping.toFixed(2)+' (dioptimalkan sim ET, rentang spek suspensi)';
+          }
+        }
+        notes.push('Dioptimalkan sim ET '+cfgRes.et.toFixed(2)+' dtk');
+      }
+    }catch(e){}
   }
   renderGearRows();
   refresh();
@@ -1273,11 +1360,12 @@ function init(){
     toast('PART TERPASANG. LANJUT TUNING');
   });
   $('tuningRecoBtn').addEventListener('click',function(){
-    tuningRecommendation();
-    paintSegs();
+    var b=this;if(b.disabled)return;b.disabled=true;var old=b.textContent;b.textContent='MENGOPTIMALKAN...';
+    setTimeout(function(){try{tuningRecommendation();}finally{b.disabled=false;b.textContent=old;paintSegs();}},30);
   });
   $('configRecoBtn').addEventListener('click',function(){
-    configurationRecommendation();
+    var b=this;if(b.disabled)return;b.disabled=true;var old=b.textContent;b.textContent='MENGOPTIMALKAN...';
+    setTimeout(function(){try{configurationRecommendation();}finally{b.disabled=false;b.textContent=old;}},30);
   });
   $('backTop').addEventListener('click',function(){window.scrollTo({top:0,behavior:'smooth'});});
   $('revItBtn').addEventListener('click',function(){

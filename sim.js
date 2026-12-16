@@ -523,5 +523,33 @@ function run(specIn, tune){
   if (et == null) return { ok: false, reason: "did not reach quarter mile" };
   return { ok: true, et: et, trapKmh: trapKmh, zero100: t100 };
 }
-return { run: run, prepare: prepare };
+function optimize(specIn, baseTune, dims, opts){
+  opts = opts || {};
+  var passes = opts.passes || 2;
+  var evals = 0;
+  function evalET(tune){
+    evals++;
+    try{
+      var res = run(specIn, tune);
+      return (res && res.ok && isFinite(res.et)) ? res.et : Infinity;
+    }catch(e){ return Infinity; }
+  }
+  var bestTune = clone(baseTune);
+  var bestET = evalET(bestTune);
+  if (!isFinite(bestET)) return { tune: bestTune, et: bestET, evals: evals };
+  for (var p = 0; p < passes; p++){
+    var improved = false;
+    (dims || []).forEach(function(dim){
+      (dim.values || []).forEach(function(v){
+        var cand = clone(bestTune);
+        try{ dim.set(cand, v); }catch(e){ return; }
+        var et = evalET(cand);
+        if (et < bestET - 0.005){ bestET = et; bestTune = cand; improved = true; }
+      });
+    });
+    if (!improved) break;
+  }
+  return { tune: bestTune, et: bestET, evals: evals };
+}
+return { run: run, prepare: prepare, optimize: optimize };
 });
